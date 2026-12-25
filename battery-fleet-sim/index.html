@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AA fleet floor plan</title>
+<meta name="claude:search" content="A 3D sim game style dashboard of AA battery powered restroom and office devices on an interactive floor plan. Devices learn their own battery life and report over simulated Bluetooth to a node in each room, which forwards to a local server. People walk in and out. Move, add and remove devices and change how busy each room is.">
+<style>
+:root{color-scheme:light;--bg:#eef1f3;--panel:#fff;--ink:#17212b;--mut:#5b6873;--line:#b9c3cb;--cu:#b8682b;--ok:#23835a;--warn:#b77a00;--bad:#c2362f;--ble:#1d6fd1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10181f;--panel:#19242e;--ink:#e6edf2;--mut:#93a3b0;--line:#3a4b59;--cu:#e0914f;--ok:#4cc38a;--warn:#e8b23c;--bad:#f0685f;--ble:#5aa7ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10181f;--panel:#19242e;--ink:#e6edf2;--mut:#93a3b0;--line:#3a4b59;--cu:#e0914f;--ok:#4cc38a;--warn:#e8b23c;--bad:#f0685f;--ble:#5aa7ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:12px;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:15px;margin:0 0 6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;margin-bottom:12px}
+#plan{height:min(70vh,480px);touch-action:none;cursor:grab}canvas{display:block}
+svg{width:100%;display:block;touch-action:manipulation}
+svg text{fill:var(--ink);font-size:13px}
+.room{fill:transparent;stroke:var(--ink);stroke-width:3}
+.dev{cursor:grab;touch-action:none}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:4px 6px;border-top:1px solid var(--line);white-space:nowrap}
+tr[data-i]{cursor:pointer}
+#log{font-size:12px;color:var(--mut);height:110px;overflow:auto}
+input[type=range]{width:100%}
+#tour{position:fixed;left:8px;right:8px;bottom:calc(12px + env(safe-area-inset-bottom,0px));margin:0 auto;max-width:420px;z-index:20;background:#ffd23f;color:#111;border-radius:12px;padding:16px;box-shadow:0 8px 30px #000a}
+#tour.top{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+#tour[hidden],#veil[hidden]{display:none}#tour h2{font-size:20px}#tour p{margin:4px 0 12px;font-size:16px}#tour .bar{margin:0}#tour button{background:#fff;color:#111;border-color:#111}#tour #tn{background:#111;color:#fff;font-weight:700;padding:8px 20px}
+#veil{position:fixed;inset:0;z-index:18}.spot{position:relative;z-index:19;outline:4px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 200vmax #000c}
+</style></head><body>
+<h1>AA Battery fleet sim</h1>
+<div class="bar"><button id="help">Show walkthrough</button></div>
+<div id="veil" hidden></div><div id="tour" role="dialog" aria-labelledby="tt" hidden><h2 id="tt"></h2><p id="tp"></p><div class="bar"><button id="tb">Back</button><button id="tn">Next</button><button id="ts">Skip</button><span id="tc"></span></div></div>
+<div class="bar">
+<button id="play">Pause</button>
+<select id="speed" aria-label="Speed"><option value="1" selected>1 hour per tick</option><option value="6">6 hours per tick</option><option value="24">1 day per tick</option><option value="168">1 week per tick</option></select>
+<select id="type" aria-label="Device type"></select><button id="add">Add device</button>
+<b id="clock"></b>
+</div>
+<div class="grid"><div>
+<section><div id="plan"></div><div class="bar"><button id="zi">Zoom in</button><button id="zo">Zoom out</button><span id="pop"></span></div>
+<div id="hint">Tap a device to inspect it, drag it to move it. Drag empty space to turn the building. Tap a room floor to send in a crowd. Colors: green healthy, amber change due within 15 days or usage spike, red replace, gray learning.</div></section>
+<section><h2>Battery change alerts</h2><div id="alerts"></div></section>
+<section class="scroll"><h2>Drain data</h2><table id="spec"></table></section>
+<section class="scroll"><h2>Local server</h2><table id="tbl"></table></section>
+</div><div>
+<section id="detail"></section>
+<section><h2>How busy is each room?</h2><div id="rooms"></div></section>
+<section><h2>Bluetooth log</h2><div id="log"></div></section>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const CAP=2500; // assumed usable mAh for one Duracell AA alkaline at light load
+// name, icon, AA cells, rated uses per battery set (0 = runs on time), standby years, uses per day at 1x, basis
+const SPEC={soap:['Soap dispenser','S',4,20000,5,110,'Published: Frost 716, about 20,000 dispenses on 4 AA'],
+flush:['Toilet auto flush','F',4,220000,7,90,'Derived: Sloan 6 year rating, assuming about 100 flushes a day'],
+tap:['Sensor tap','W',4,288000,5,130,'Published: Sloan faucet, 3 years at 8,000 cycles a month'],
+lock:['Door lock','L',4,10000,3,35,'Reported: Yale, about 10,000 unlocks on 4 AA'],
+towel:['Towel dispenser','T',4,30000,5,70,'Estimate'],fresh:['Air freshener','A',2,3000,2,24,'Estimate'],
+trash:['Sensor trash can','B',4,15000,3,40,'Estimate'],smoke:['Smoke alarm','K',2,0,1.5,0,'Estimate'],
+clock:['Wall clock','C',1,0,1.5,0,'Estimate'],remote:['TV remote','R',2,30000,4,30,'Estimate'],
+thermo:['Thermostat','H',2,15000,1.5,8,'Estimate'],motion:['Motion sensor','M',2,40000,3,60,'Estimate']};
+const TYPES=Object.fromEntries(Object.entries(SPEC).map(([k,a])=>{const use=a[3]?CAP/a[3]:0;return[k,[a[0],a[1],use,CAP/(a[4]*8760),a[5],use]]}));
+const ROOMS=[['Restroom A',10,10,190,200,2.4],['Restroom B',200,10,190,200,0.8],['Break room',390,10,200,200,1.2],['Office',10,270,190,200,0.4],['Lobby',200,270,190,200,1.8],['Storage',390,270,200,200,0.1]].map(a=>({n:a[0],x:a[1],y:a[2],w:a[3],h:a[4],busy:a[5]}));
+ROOMS.forEach(r=>{r.nx=r.x+r.w/2;r.ny=r.y<100?r.y+12:r.y+r.h-12});
+const SERVER={x:615,y:240};
+const $=id=>document.getElementById(id);
+let devs=[],hour=0,sel=0,nid=1,running=true,pk=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.283*Math.random());
+// alkaline discharge curve: [state of charge, volts]
+const CURVE=[[0,.9],[.1,1.1],[.25,1.18],[.5,1.27],[.75,1.37],[.9,1.45],[1,1.58]];
+function interp(x,from,to){let i=1;while(i<CURVE.length-1&&x>CURVE[i][from])i++;const a=CURVE[i-1],b=CURVE[i];return Math.max(Math.min(a[to]+(x-a[from])/(b[from]-a[from])*(b[to]-a[to]),to?1.6:1),to?.9:0)}
+const roomAt=(x,y)=>ROOMS.find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)||ROOMS[0];
+
+// Runs on the device. It never sees true charge, only noisy voltage and its own use counter.
+class Learner{
+ constructor(t){const T=TYPES[t];
+  // model: soc = c - idle*(hours/1000) - perUse*(uses/1000)
+  this.w=[1,T[3]*1000/CAP,T[5]*1000/CAP];
+  this.P=[[.01,0,0],[0,(this.w[1]*.3)**2,0],[0,0,(this.w[2]*.3)**2]];
+  this.h=0;this.n=0;this.rate=T[4];this.day=0;this.samples=0;this.soc=1;this.err=.05;this.spike=false}
+ step(v,uses){this.h++;this.n+=uses;this.day+=uses;
+  if(this.h%24==0){this.spike=this.samples>72&&this.day>this.rate*1.8+10;this.rate=.93*this.rate+.07*this.day;this.day=0}
+  if(this.h%6)return;
+  // recursive least squares with a little forgetting
+  const x=[1,-this.h/1000,-this.n/1000],P=this.P,Px=P.map(r=>r[0]*x[0]+r[1]*x[1]+r[2]*x[2]);
+  const den=.0016+x.reduce((s,a,i)=>s+a*Px[i],0),K=Px.map(a=>a/den);
+  const y=interp(v,1,0),e=y-x.reduce((s,a,i)=>s+a*this.w[i],0);
+  this.w=this.w.map((w,i)=>w+K[i]*e);this.w[1]=Math.max(this.w[1],0);this.w[2]=Math.max(this.w[2],0);
+  this.P=P.map((r,i)=>r.map((a,j)=>(a-K[i]*Px[j])/(i==j?.999:1)));
+  this.err=.95*this.err+.05*Math.abs(e);this.samples++;
+  this.soc=Math.max(0,Math.min(1,x.reduce((s,a,i)=>s+a*this.w[i],0)))}
+ get perDay(){return this.w[1]*.024+this.w[2]*this.rate/1000}
+ get days(){return Math.max(0,(this.soc-.1)/Math.max(this.perDay,1e-5))}
+ get confidence(){return Math.round(100*Math.min(1,this.samples/120)*Math.max(0,1-this.err*5))}
+ get state(){return this.soc<=.12?'Replace':this.days<=15?'Change soon':this.spike?'Usage spike':this.samples<28?'Learning':'Healthy'}
+}
+const color=s=>s=='Replace'?'var(--bad)':s=='Change soon'||s=='Usage spike'?'var(--warn)':s=='Learning'?'var(--mut)':'var(--ok)';
+function mk(type,x,y){return{id:nid++,type,x,y,soc:1,extra:0,wear:rnd(.9,1.1),L:new Learner(type),hist:[],rep:null,dead:false}}
+function reset(d){d.soc=1;d.dead=false;d.wear=rnd(.9,1.1);d.L=new Learner(d.type);d.hist=[];d.rep=null;d.alert=null}
+
+function occupancy(){const h=hour%24,day=Math.floor(hour/24)%7,base=h>=8&&h<18?(h==12||h==13?3.2:2.1):h>=6&&h<22?.5:.05;return day>4?base*.25:base}
+function tick(){hour++;const occ=occupancy();
+ for(const d of devs){if(d.dead)continue;const T=TYPES[d.type];
+  const mean=T[4]/24*occ*roomAt(d.x,d.y).busy, uses=Math.max(0,Math.round(mean+Math.sqrt(mean)*gauss()))+d.extra;d.extra=0;
+  d.soc-=(uses*T[2]+T[3])*d.wear/CAP;
+  if(d.soc<=.1&&d.alert&&d.alert.lead==null)d.alert.lead=(hour-d.alert.at)/24;
+  if(d.soc<=.03){d.dead=true;d.soc=0;log(`#${d.id} ${T[0]} stopped: battery flat`);continue}
+  d.L.step(interp(d.soc,0,1)+gauss()*.008,uses);
+  if(hour%6==0)send(d);
+  if(hour%24==0){d.hist.push([d.soc,d.L.soc]);if(d.hist.length>730)d.hist.shift()}
+ }}
+function send(d){
+ const room=roomAt(d.x,d.y);
+ const rssi=Math.round(-45-20*Math.log10(1+Math.hypot(d.x-room.nx,d.y-room.ny)/20)+gauss()*3);
+ d.soc-=.002/CAP; // radio cost
+ if(Math.random()<Math.max(.01,(-rssi-70)/60))return log(`#${d.id} packet lost (${rssi} dBm)`);
+ if(d.L.days<=15&&!d.alert){d.alert={at:hour,due:Math.floor((hour+d.L.days*24)/24)+1};log(`ALERT: #${d.id} ${TYPES[d.type][0]} in ${room.n} needs new batteries by day ${d.alert.due}`)}
+ d.rep={soc:d.L.soc,days:d.L.days,state:d.L.state,conf:d.L.confidence,rssi,at:hour,v:interp(d.soc,0,1)};
+ hop(d,room);
+ if(Math.random()<.15||d.id==sel)log(`#${d.id} → ${room.n} node → server: ${Math.round(d.L.soc*100)}%, ${Math.round(d.L.days)} days, ${rssi} dBm`)}
+const lines=[];function log(m){lines.unshift(`Day ${Math.floor(hour/24)+1}: ${m}`);lines.length=Math.min(lines.length,40)}
+
+
+const T3=THREE,host=$('plan'),scene=new T3.Scene(),cam=new T3.PerspectiveCamera(40,1,1,4000),gl=new T3.WebGLRenderer({antialias:true,alpha:true});
+gl.setPixelRatio(Math.min(2,devicePixelRatio));host.appendChild(gl.domElement);
+scene.add(new T3.HemisphereLight(0xffffff,0x445566,.95));const sun=new T3.DirectionalLight(0xffffff,.45);sun.position.set(200,500,100);scene.add(sun);
+const P=(x,y,h=0)=>new T3.Vector3(x-300,h,y-240);
+const mat=c=>new T3.MeshLambertMaterial({color:c});
+function mesh(geo,c,pos,parent=scene){const m=new T3.Mesh(geo,mat(c));m.position.copy(pos);parent.add(m);return m}
+const box=(w,h,d,c,pos,p)=>mesh(new T3.BoxGeometry(w,h,d),c,pos,p),cyl=(r,h,c,pos,p)=>mesh(new T3.CylinderGeometry(r,r,h,16),c,pos,p);
+function label(text,pos,size=90){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='#17212bdd';g.fillRect(0,8,256,48);g.fillStyle='#fff';g.font='28px sans-serif';g.textAlign='center';g.fillText(text,128,42);const sp=new T3.Sprite(new T3.SpriteMaterial({map:new T3.CanvasTexture(c)}));sp.position.copy(pos);sp.scale.set(size,size/4,1);scene.add(sp)}
+box(660,6,500,0x6d7880,P(310,240,-6));
+const floors=[0x9fc4cf,0x9fc4cf,0xd9c29a,0xb5bfd6,0xc9c3b8,0xa8a29a];
+ROOMS.forEach((r,i)=>{const cx=r.x+r.w/2,cy=r.y+r.h/2,top=r.y<100,back=top?r.y:r.y+r.h,front=top?r.y+r.h:r.y;
+ r.floor=box(r.w-4,4,r.h-4,floors[i],P(cx,cy,-1));r.floor.userData.room=r;
+ const wall=(w,d,x,y)=>box(w,34,d,0xe8e4da,P(x,y,17));
+ wall(r.w,5,cx,back);wall(5,r.h,r.x,cy);wall(5,r.h,r.x+r.w,cy);
+ const seg=(r.w-60)/2;wall(seg,5,r.x+seg/2,front);wall(seg,5,r.x+r.w-seg/2,front);
+ r.base=floors[i];{const c=document.createElement('canvas');c.width=320;c.height=256;const tex=new T3.CanvasTexture(c);r.sign={g:c.getContext('2d'),tex};const sp=new T3.Sprite(new T3.SpriteMaterial({map:tex}));sp.center.set(.5,0);sp.position.copy(P(cx,back,52));sp.scale.set(112,90,1);scene.add(sp)}
+
+ box(18,18,8,0x1d6fd1,P(r.nx,r.ny,30));r.led=mesh(new T3.SphereGeometry(4),0x1d6fd1,P(r.nx,r.ny,45))});
+box(30,60,40,0x2b343c,P(SERVER.x,SERVER.y,30));for(let i=0;i<4;i++)box(2,4,26,0x4cc38a,P(SERVER.x-16,SERVER.y,14+i*12));
+label('Local server',P(SERVER.x,SERVER.y,85));
+
+const nodes=new Map();
+const css=c=>getComputedStyle(document.documentElement).getPropertyValue(c.slice(4,-1)).trim();
+const V=(x,y,z)=>new T3.Vector3(x,y,z);
+// each model is built from parts that sit directly in the device group
+const MODEL={
+ soap(g){box(18,28,10,0xf4f6f7,V(0,30,0),g);box(12,10,2,0x58c4dc,V(0,34,6),g);box(5,4,12,0x8a949c,V(0,14,6),g);mesh(new T3.SphereGeometry(2.5),0x58c4dc,V(0,8,11),g);box(4,16,4,0x8a949c,V(0,8,-3),g)},
+ flush(g){cyl(10,12,0xffffff,V(0,6,6),g);const seat=mesh(new T3.TorusGeometry(10,2.5,8,24),0xdfe6ea,V(0,13,6),g);seat.rotation.x=Math.PI/2;cyl(7,1,0x58c4dc,V(0,12.5,6),g);box(22,20,9,0xffffff,V(0,22,-9),g);box(8,5,3,0x222a31,V(0,35,-9),g)},
+ towel(g){box(28,22,12,0x56636d,V(0,34,0),g);box(18,2,3,0x111111,V(0,23,6),g);box(16,14,1,0xfff4d6,V(0,16,7),g);box(4,23,4,0x8a949c,V(0,11,-3),g)},
+ tap(g){box(30,14,22,0xe9eef1,V(0,7,0),g);box(22,1,14,0x58c4dc,V(0,14.5,2),g);cyl(2.5,18,0xaeb8bf,V(0,23,-7),g);box(4,4,14,0xaeb8bf,V(0,32,-1),g);cyl(1,9,0x58c4dc,V(0,25,5),g)},
+ lock(g){box(24,46,5,0x9b6a3f,V(0,23,0),g);box(9,14,4,0x2b343c,V(6,25,4),g);box(10,3,4,0xd5dbe0,V(5,21,8),g);mesh(new T3.SphereGeometry(1.8),0x4cc38a,V(6,29,7),g)},
+ trash(g){cyl(11,30,0x9aa6ad,V(0,15,0),g);cyl(12,4,0x2b343c,V(0,32,0),g)},
+ smoke(g){cyl(14,8,0xf4f4f0,V(0,30,0),g);cyl(5,3,0xc2362f,V(0,35,0),g);box(3,26,3,0x8a949c,V(0,13,0),g)},
+ clock(g){const f=cyl(16,4,0xffffff,V(0,30,0),g);f.rotation.x=Math.PI/2;box(2,11,1,0x111111,V(0,35,3),g);box(8,2,1,0x111111,V(3,30,3),g);box(3,15,3,0x8a949c,V(0,8,0),g)},
+ remote(g){box(24,14,18,0x9b6a3f,V(0,7,0),g);box(8,3,24,0x222a31,V(0,16,0),g);box(4,1,4,0xc2362f,V(0,18,-7),g)},
+ thermo(g){box(22,20,5,0xeef0ea,V(0,32,0),g);box(14,8,1,0x4cc38a,V(0,35,3),g);box(3,22,3,0x8a949c,V(0,11,0),g)},
+ motion(g){box(14,16,10,0xf4f6f7,V(0,32,0),g);mesh(new T3.SphereGeometry(6),0xd5dbe0,V(0,30,5),g);box(3,24,3,0x8a949c,V(0,12,0),g)},
+ fresh(g){cyl(9,24,0xb9a7e0,V(0,22,0),g);cyl(4,5,0xffffff,V(0,37,0),g);cyl(2,10,0x8a949c,V(0,5,0),g);[0,1,2].forEach(i=>mesh(new T3.SphereGeometry(2+i),0xe6ddff,V(7+i*6,39+i*3,0),g))}};
+function canvasTex(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return{c,g:c.getContext('2d'),tex:new T3.CanvasTexture(c)}}
+function drawDevs(){for(const d of devs){let g=nodes.get(d.id);
+ if(!g){g=new T3.Group();scene.add(g);nodes.set(d.id,g);g.userData.dev=d.id;MODEL[d.type](g);
+  g.fill=box(5,1,5,0x23835a,V(19,0,0),g);
+  g.ring=mesh(new T3.TorusGeometry(24,2,8,32),0xffffff,V(0,3,0),g);g.ring.rotation.x=Math.PI/2;
+  const n=canvasTex(256,80),p=new T3.Mesh(new T3.PlaneGeometry(58,18),new T3.MeshBasicMaterial({map:n.tex,transparent:true}));p.rotation.x=-Math.PI/2;p.position.set(0,2,28);g.add(p);g.tag=n}
+ g.position.copy(P(d.x,d.y));const h=Math.max(1,40*d.soc),col=css(color(stateOf(d)));g.fill.scale.y=h;g.fill.position.y=h/2;
+ g.fill.material.color.set(col);g.ring.visible=d.id==sel;
+ const txt=`${d.id}. ${TYPES[d.type][0]}`,key=txt+col;
+ if(g.key!=key){g.key=key;const{g:c,tex}=g.tag;c.clearRect(0,0,256,80);c.fillStyle=col;c.fillRect(0,0,256,80);c.fillStyle='#fff';c.fillRect(6,6,244,68);c.fillStyle='#111';c.font='bold 26px sans-serif';c.textAlign='center';c.fillText(txt,128,50,232);tex.needsUpdate=true}}
+ signs()}
+const stateOf=d=>d.dead?'Replace':d.L.state;
+function signs(){for(const r of ROOMS){const list=devs.filter(d=>roomAt(d.x,d.y)==r),st=list.map(stateOf);
+ const worst=['Replace','Change soon','Usage spike','Learning','Healthy'].find(x=>st.includes(x));
+ r.floor.material.color.set(r.base);if(worst&&worst!='Learning')r.floor.material.color.lerp(new T3.Color(css(color(worst))),.4);
+ const traffic=r.busy>=1.5?'Busy':r.busy>=.7?'Steady':'Quiet';
+ const key=r.busy+list.map(d=>d.id+stateOf(d)+Math.round(d.soc*100)).join();if(key==r.key)continue;r.key=key;
+ const{g,tex}=r.sign;g.clearRect(0,0,320,256);const H=44+list.length*30;
+ g.fillStyle='#17212be6';g.fillRect(0,256-H,320,H);g.font='bold 24px sans-serif';g.fillStyle='#fff';g.fillText(`${r.n} · ${traffic}`,10,286-H,300);g.font='22px sans-serif';
+ list.slice(0,7).forEach((d,i)=>{const y=318-H+i*30;g.fillStyle=css(color(stateOf(d)));g.beginPath();g.arc(20,y-7,9,0,7);g.fill();g.fillStyle='#fff';g.fillText(`${d.id}. ${TYPES[d.type][0]} ${Math.round(d.soc*100)}%`,38,y,270)});
+ tex.needsUpdate=true}}
+function hop(d,r){const t=performance.now();pk.push({a:P(d.x,d.y,45),b:P(r.nx,r.ny,45),t,c:0x1d6fd1},{a:P(r.nx,r.ny,45),b:P(SERVER.x,SERVER.y,60),t:t+600,c:0xffb020})}
+const dotGeo=new T3.SphereGeometry(4),dots=new T3.Group();scene.add(dots);
+
+let people=[];const shirts=[0xc2362f,0x2f6fb0,0x3d8b5f,0xd9962b,0x7a52a5];
+function spawn(r){if(people.length>=30)return;const list=devs.filter(d=>!d.dead&&roomAt(d.x,d.y)==r);
+ const d=list[Math.floor(Math.random()*list.length)],cx=r.x+r.w/2,door=r.y<100?r.y+r.h:r.y;
+ const goal=d?[d.x+18,d.y+10]:[cx+rnd(-50,50),r.y+rnd(60,140)];
+ const g=new T3.Group(),c=shirts[Math.floor(Math.random()*5)];scene.add(g);
+ cyl(7,20,c,new T3.Vector3(0,20,0),g);mesh(new T3.SphereGeometry(7,12,12),0xc99274,new T3.Vector3(0,37,0),g);
+ g.legs=[-3,3].map(x=>box(4,11,4,0x333b44,new T3.Vector3(x,5,0),g));
+ const path=[[cx,240],[cx,door],goal,[cx,door],[cx,240],[-20,240]];g.position.copy(P(-20,240));
+ people.push({g,path,i:0,wait:0,d})}
+function walk(dt,t){if(!running)return;
+ const occ=occupancy();for(const r of ROOMS)if(Math.random()<dt*occ*r.busy*.12)spawn(r);
+ for(const p of [...people]){if(p.wait>0){p.wait-=dt;continue}
+  const to=P(...p.path[p.i]),v=to.sub(p.g.position),dist=v.length(),step=90*dt;
+  p.g.legs.forEach((l,k)=>l.position.z=Math.sin(t/90+k*3.14)*4);
+  if(dist>step){p.g.position.add(v.multiplyScalar(step/dist));continue}
+  p.g.position.add(v);
+  if(p.i==2){p.wait=1.2;if(p.d&&devs.includes(p.d)){p.d.extra++;const n=nodes.get(p.d.id);n.scale.set(1.4,1.4,1.4)}}
+  if(++p.i==p.path.length){scene.remove(p.g);people=people.filter(q=>q!=p)}}
+ $('pop').textContent=people.length+' people inside'}
+
+let yaw=0,pitch=.95,zoom=1;
+let last=performance.now();
+function animate(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+ const w=host.clientWidth,h=host.clientHeight;gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const R=Math.max(850,1000/cam.aspect)*zoom;
+ cam.position.set(R*Math.cos(pitch)*Math.sin(yaw),R*Math.sin(pitch),R*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,0,0);
+ walk(dt,t);nodes.forEach(g=>g.scale.lerp(new T3.Vector3(1,1,1),.08));
+ while(dots.children.length){const m=dots.children[0];m.material.dispose();dots.remove(m)}
+ pk=pk.filter(p=>t-p.t<600);
+ for(const p of pk.slice(-60)){if(t<p.t)continue;const k=(t-p.t)/600,m=new T3.Mesh(dotGeo,new T3.MeshBasicMaterial({color:p.c}));m.position.lerpVectors(p.a,p.b,k);m.position.y+=Math.sin(k*3.14)*50;dots.add(m)}
+ const night=occupancy()<.3;sun.intensity=night?.1:.45;
+ gl.render(scene,cam);requestAnimationFrame(animate)}
+
+function render(){drawDevs();
+ $('clock').textContent=`Day ${Math.floor(hour/24)+1}, ${String(hour%24).padStart(2,'0')}:00`;
+ $('tbl').innerHTML='<tr><th>Device</th><th>Room</th><th>Charge</th><th>Days left</th><th>State</th></tr>'+[...devs].sort((a,b)=>(a.rep?a.rep.days:1e9)-(b.rep?b.rep.days:1e9)).map(d=>{const r=d.rep,s=d.dead?'Replace':r?r.state:'Waiting';return`<tr data-i="${d.id}"><td>#${d.id} ${TYPES[d.type][0]}</td><td>${roomAt(d.x,d.y).n}</td><td>${d.dead?'0%':r?Math.round(r.soc*100)+'%':''}</td><td>${d.dead?0:r?Math.round(r.days):''}</td><td style="color:${color(s)}">${s}</td></tr>`}).join('');
+ $('log').innerHTML=lines.join('<br>');
+ $('alerts').innerHTML=devs.filter(d=>d.alert).sort((a,b)=>a.alert.due-b.alert.due).map(d=>`<div>#${d.id} ${TYPES[d.type][0]}, ${roomAt(d.x,d.y).n}: change by day ${d.alert.due}${d.alert.lead!=null?` (reached 10% ${Math.round(d.alert.lead)} days after alert)`:''}</div>`).join('')||'None due in the next 15 days.';detail()}
+function detail(){const d=devs.find(d=>d.id==sel),box=$('detail');
+ if(!d){box.innerHTML='<h2>No device selected</h2>Tap one on the plan.';return}
+ const L=d.L,line=(i,c,dash)=>`<polyline fill="none" style="stroke:${c}" stroke-width="2" stroke-dasharray="${dash}" points="${d.hist.map((h,x)=>`${x*300/Math.max(30,d.hist.length-1)},${90-h[i]*85}`).join(' ')}"/>`;
+ box.innerHTML=`<h2>#${d.id} ${TYPES[d.type][0]}</h2>
+ <p>${d.dead?'Battery flat':L.state}. True charge ${(d.soc*100).toFixed(2)}%, device estimate ${(L.soc*100).toFixed(1)}%.<br>
+ About ${Math.round(L.days)} days until 10%. Model confidence ${L.confidence}%.<br>
+ ${SPEC[d.type][2]} AA cells. ${SPEC[d.type][3]?`Each use: ${(100/SPEC[d.type][3]*d.wear).toFixed(4)}% actual, ${(L.w[2]/10).toFixed(4)}% learned.`:`Time-based drain, rated ${SPEC[d.type][4]} years.`}<br>
+ <small>${SPEC[d.type][6]}</small><br>
+ ${Math.round(L.rate)} uses a day. ${d.rep?`Last packet ${hour-d.rep.at} h ago, ${d.rep.v.toFixed(2)} V, ${d.rep.rssi} dBm.`:''}</p>
+ <svg viewBox="0 0 300 95" aria-label="Charge history">${line(0,'var(--ink)','')}${line(1,'var(--cu)','5 4')}</svg>
+ <div>Solid: true charge. Dashed: learned estimate.</div>
+ <div class="bar"><button data-a="rep">Replace battery</button><button data-a="del">Remove device</button></div>`}
+$('detail').onclick=e=>{const a=e.target.dataset.a,d=devs.find(d=>d.id==sel);if(!a||!d)return;
+ if(a=='rep'){reset(d);log(`#${d.id} battery replaced`)}else{devs=devs.filter(x=>x!=d);scene.remove(nodes.get(d.id));nodes.delete(d.id);sel=0}render()};
+$('tbl').onclick=e=>{const r=e.target.closest('tr[data-i]');if(r){sel=+r.dataset.i;render()}};
+let drag=null,turn=null;
+const ray=new T3.Raycaster(),ground=new T3.Plane(new T3.Vector3(0,1,0),0),cv=gl.domElement;
+function aim(e){const b=cv.getBoundingClientRect();ray.setFromCamera(new T3.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam)}
+cv.onpointerdown=e=>{aim(e);cv.setPointerCapture(e.pointerId);const hit=ray.intersectObjects([...nodes.values()],true)[0];
+ if(hit){sel=hit.object.parent.userData.dev;drag=devs.find(d=>d.id==sel);render()}else turn={x:e.clientX,y:e.clientY,moved:0}};
+cv.onpointermove=e=>{if(drag){aim(e);const p=ray.ray.intersectPlane(ground,new T3.Vector3());if(p){drag.x=Math.max(25,Math.min(575,p.x+300));drag.y=Math.max(30,Math.min(455,p.z+240));drawDevs()}}
+ else if(turn){const dx=e.clientX-turn.x,dy=e.clientY-turn.y;turn.moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.008;pitch=Math.max(.35,Math.min(1.45,pitch+dy*.006));turn.x=e.clientX;turn.y=e.clientY}};
+cv.onpointerup=e=>{if(turn&&turn.moved<6){aim(e);const hit=ray.intersectObjects(ROOMS.map(r=>r.floor))[0];if(hit){const r=hit.object.userData.room;for(let i=0;i<6;i++)setTimeout(()=>spawn(r),i*250);log('Crowd sent to '+r.n)}}drag=turn=null;render()};
+cv.onpointercancel=()=>{drag=turn=null};
+$('zi').onclick=()=>zoom=Math.max(.5,zoom*.82);$('zo').onclick=()=>zoom=Math.min(1.8,zoom*1.2);
+$('type').innerHTML=Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t[1]}: ${t[0]}</option>`).join('');
+$('add').onclick=()=>{const r=ROOMS[Math.floor(Math.random()*6)],d=mk($('type').value,r.x+rnd(30,r.w-30),r.y+rnd(40,r.h-30));devs.push(d);sel=d.id;render()};
+$('play').onclick=()=>{running=!running;$('play').textContent=running?'Pause':'Run'};
+ROOMS.forEach(r=>{r.key='';const l=document.createElement('label');l.innerHTML=`${r.n}: <b>${r.busy}x</b><input type="range" min="0" max="3" step="0.1" value="${r.busy}">`;l.querySelector('input').oninput=e=>{r.busy=+e.target.value;l.querySelector('b').textContent=r.busy+'x';signs()};$('rooms').appendChild(l)});
+[['soap',50,70],['flush',140,70],['tap',95,160],['soap',245,70],['flush',340,70],['towel',290,150],['towel',430,70],['fresh',550,70],['trash',430,160],['clock',550,160],['lock',50,330],['fresh',150,330],['remote',50,420],['thermo',150,420],['lock',240,330],['soap',350,330],['motion',240,420],['smoke',350,420],['lock',430,340],['smoke',540,340],['motion',490,420]].forEach(a=>devs.push(mk(...a)));
+sel=1;
+$('spec').innerHTML='<tr><th>Device</th><th>AA</th><th>Per use</th><th>Basis</th></tr>'+Object.values(SPEC).map(a=>`<tr><td>${a[0]}</td><td>${a[2]}</td><td>${a[3]?(100/a[3]).toFixed(4)+'%':'time only'}</td><td>${a[6]}</td></tr>`).join('');
+setInterval(()=>{if(!running||drag)return;for(let i=0;i<+$('speed').value;i++)tick();render()},1000);
+render();requestAnimationFrame(animate);
+const STEPS=[
+['#plan','Welcome to your building','Each room has battery devices and its own node. Drag empty space to turn the view, or tap a floor to send in a crowd.'],
+['#speed','Control time','Pick how fast days pass. Use 1 day or 1 week per tick to watch batteries drain.'],
+['#plan','Devices and colors','Tap a device to inspect it, or drag it to move it. Green is healthy, amber needs attention, red needs replacing, gray is learning.'],
+['#detail','Device details','Compare true charge with what the device has learned. You can replace its battery or remove it here.'],
+['#rooms','Foot traffic','Raise or lower how busy each room is. More people means faster drain.'],
+['#alerts','Battery alerts','Devices warn you about 15 days before they expect to need new batteries.'],
+['#tbl','Local server','The latest reading from every device, forwarded by the room nodes.']];
+let step=0,was=true,spot=null;
+function show(i){step=i;const[q,t,p]=STEPS[i];if(spot)spot.classList.remove('spot');
+ spot=q=='#plan'||q=='#speed'?$(q.slice(1)):$(q.slice(1)).closest('section');spot.classList.add('spot');
+ $('tt').textContent=t;$('tp').textContent=p;$('tc').textContent=`${i+1} of ${STEPS.length}`;
+ $('tb').disabled=!i;$('tn').textContent=i==STEPS.length-1?'Start':'Next';spot.scrollIntoView({block:'start'});$('tour').classList.toggle('top',spot.getBoundingClientRect().top>innerHeight*.4)}
+function startTour(){if($('tour').hidden){was=running;running=false}$('tour').hidden=$('veil').hidden=false;show(0);$('tn').focus()}
+function endTour(){$('tour').hidden=$('veil').hidden=true;spot.classList.remove('spot');running=was;scrollTo(0,0);try{localStorage.setItem('bruceTour','1')}catch(e){}}
+$('tn').onclick=()=>step<STEPS.length-1?show(step+1):endTour();$('tb').onclick=()=>show(step-1);$('ts').onclick=endTour;$('help').onclick=startTour;
+let seen=false;try{seen=!!localStorage.getItem('bruceTour')}catch(e){}
+if(!seen)startTour();
+</script></body></html>
