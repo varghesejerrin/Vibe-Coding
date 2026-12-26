@@ -63,6 +63,8 @@ td small{display:block}td+td{text-align:right}
 <div id="here"></div><div id="hint">Tap a device to inspect it, drag it to move it. Drag empty space to turn the building. Tap a room floor to send in a crowd. Colors: green healthy, amber change due within 15 days or usage spike, red replace, gray learning.</div></section>
 <section><h2>Battery change alerts</h2><div id="alerts"></div></section>
 <details class="scroll"><summary>Drain data</summary><table id="spec"></table></details>
+<section><h2>Maintenance plan</h2><div id="maint"></div></section>
+<section><h2>Accuracy report</h2><div id="acc"></div></section>
 <section class="scroll"><h2>All devices</h2><table id="tbl"></table></section>
 </div><div>
 <section id="detail"></section>
@@ -119,6 +121,7 @@ class Learner{
 }
 const color=s=>s=='Replace'?'var(--bad)':s=='Change soon'||s=='Usage spike'?'var(--warn)':s=='Learning'?'var(--mut)':'var(--ok)';
 function mk(type,x,y){return{id:nid++,type,x,y,soc:1,extra:0,wear:rnd(.9,1.1),L:new Learner(type),hist:[],rep:null,dead:false}}
+const results=[];
 function reset(d){d.soc=1;d.dead=false;d.wear=rnd(.9,1.1);d.L=new Learner(d.type);d.hist=[];d.rep=null;d.alert=null}
 
 function occupancy(){const h=hour%24,day=Math.floor(hour/24)%7,base=h>=8&&h<18?(h==12||h==13?3.2:2.1):h>=6&&h<22?.5:.05;return day>4?base*.25:base}
@@ -126,7 +129,7 @@ function tick(){hour++;const occ=occupancy();
  for(const d of devs){if(d.dead)continue;const T=TYPES[d.type];
   const mean=T[4]/24*occ*roomAt(d.x,d.y).busy, uses=Math.max(0,Math.round(mean+Math.sqrt(mean)*gauss()))+d.extra;d.extra=0;
   d.soc-=(uses*T[2]+T[3])*d.wear/CAP;
-  if(d.soc<=.1&&d.alert&&d.alert.lead==null)d.alert.lead=(hour-d.alert.at)/24;
+  if(d.soc<=.1&&d.alert&&d.alert.lead==null){d.alert.lead=(hour-d.alert.at)/24;results.push({n:`#${d.id} ${TYPES[d.type][0]}`,p:d.alert.pred,a:d.alert.lead})}
   if(d.soc<=.03){d.dead=true;d.soc=0;log(`#${d.id} ${T[0]} stopped: battery flat`);continue}
   d.L.step(interp(d.soc,0,1)+gauss()*.008,uses);
   if(hour%6==0)send(d);
@@ -137,7 +140,7 @@ function send(d){
  const rssi=Math.round(-45-20*Math.log10(1+Math.hypot(d.x-room.nx,d.y-room.ny)/20)+gauss()*3);
  d.soc-=.002/CAP; // radio cost
  if(Math.random()<Math.max(.01,(-rssi-70)/60))return log(`#${d.id} packet lost (${rssi} dBm)`);
- if(d.L.days<=15&&!d.alert){d.alert={at:hour,due:Math.floor((hour+d.L.days*24)/24)+1};log(`ALERT: #${d.id} ${TYPES[d.type][0]} in ${room.n} needs new batteries by day ${d.alert.due}`)}
+ if(d.L.days<=15&&!d.alert){d.alert={at:hour,pred:d.L.days,due:Math.floor((hour+d.L.days*24)/24)+1};log(`ALERT: #${d.id} ${TYPES[d.type][0]} in ${room.n} needs new batteries by day ${d.alert.due}`)}
  d.rep={soc:d.L.soc,days:d.L.days,state:d.L.state,conf:d.L.confidence,rssi,at:hour,v:interp(d.soc,0,1)};
  hop(d,room);
  if(Math.random()<.15||d.id==sel)log(`#${d.id} → ${room.n} node → server: ${Math.round(d.L.soc*100)}%, ${Math.round(d.L.days)} days, ${rssi} dBm`)}
@@ -275,6 +278,9 @@ function render(){drawDevs();navBar();
  return`<tr data-i="${d.id}"><td><b>${TYPES[d.type][0]}</b><small>${roomAt(d.x,d.y).n}</small><span class="meter"><i style="width:${pc||0}%;background:${color(st)}"></i></span></td><td><b>${pc==null?'':pc+'%'}</b><small style="color:${color(st)}">${st}</small><small>${r&&!d.dead?Math.round(r.days)+' days':''}</small></td></tr>`}).join('');
  const count=f=>devs.map(stateOf).filter(f).length;
  put('sum',[['Devices',devs.length,'ink'],['Healthy',count(x=>x=='Healthy'),'ok'],['Attention',count(x=>x=='Change soon'||x=='Usage spike'),'warn'],['Replace',count(x=>x=='Replace'),'bad']].map(a=>`<div><b style="color:var(--${a[2]})">${a[1]}</b>${a[0]}</div>`).join(''));
+ const due=devs.filter(d=>d.dead||d.L.days<=30);
+ put('maint',ROOMS.map(r=>{const l=due.filter(d=>roomAt(d.x,d.y)==r);return l.length?`<p><b>${r.n}</b>: bring ${l.reduce((n,d)=>n+SPEC[d.type][2],0)} AA<br><small>${l.map(d=>TYPES[d.type][0]+(d.dead||d.L.days<=15?' (now)':' (within 30 days)')).join(', ')}</small></p>`:''}).join('')||'Nothing due in the next 30 days.');
+ put('acc',results.length?`Average error: <b>${(results.reduce((n,x)=>n+Math.abs(x.a-x.p),0)/results.length).toFixed(1)} days</b> over ${results.length} alerts<br>`+results.slice(-6).map(x=>`<small>${x.n}: predicted ${Math.round(x.p)} days, actual ${Math.round(x.a)}</small>`).join('<br>'):'Results appear after an alerted device reaches 10%.');
  $('log').innerHTML=lines.join('<br>');
  $('alerts').innerHTML=devs.filter(d=>d.alert).sort((a,b)=>a.alert.due-b.alert.due).map(d=>`<div>#${d.id} ${TYPES[d.type][0]}, ${roomAt(d.x,d.y).n}: change by day ${d.alert.due}${d.alert.lead!=null?` (reached 10% ${Math.round(d.alert.lead)} days after alert)`:''}</div>`).join('')||'None due in the next 15 days.';detail()}
 function detail(){const d=devs.find(d=>d.id==sel),box=$('detail');
