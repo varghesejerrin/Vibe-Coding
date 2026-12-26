@@ -6,7 +6,7 @@ A 3D simulation of AA-powered devices in a building. Each device estimates its o
 
 | File | Purpose |
 |---|---|
-| `battery-floorplan-sim.html` | The dashboard |
+| `battery-fleet-sim/index.html` | The dashboard |
 
 ## Run
 
