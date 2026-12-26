@@ -29,10 +29,29 @@ input[type=range]{width:100%}
 #tour.top{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
 #tour[hidden],#veil[hidden]{display:none}#tour h2{font-size:20px}#tour p{margin:4px 0 12px;font-size:16px}#tour .bar{margin:0}#tour button{background:#fff;color:#111;border-color:#111}#tour #tn{background:#111;color:#fff;font-weight:700;padding:8px 20px}
 #veil{position:fixed;inset:0;z-index:18}.spot{position:relative;z-index:19;outline:4px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 200vmax #000c}
+/* clean theme */
+:root{--bg:#f5f5f7;--panel:#fff;--ink:#1d1d1f;--mut:#6e6e73;--line:#e5e5ea;--ok:#248a3d;--warn:#b25000;--bad:#d70015;--ble:#0071e3}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--panel:#1c1c1e;--ink:#f5f5f7;--mut:#98989d;--line:#38383a;--ok:#30d158;--warn:#ff9f0a;--bad:#ff453a;--ble:#0a84ff}}
+:root[data-theme=dark]{--bg:#000;--panel:#1c1c1e;--ink:#f5f5f7;--mut:#98989d;--line:#38383a;--ok:#30d158;--warn:#ff9f0a;--bad:#ff453a;--ble:#0a84ff}
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:16px;-webkit-font-smoothing:antialiased}
+h1{font-size:28px;letter-spacing:-.02em;margin:4px 0 12px}h2{font-size:19px;letter-spacing:-.01em;margin:0 0 10px}
+section,details{background:var(--panel);border:0;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0000000f}
+summary{font-weight:600;font-size:17px;cursor:pointer}details[open] summary{margin-bottom:10px}
+button,select{border:0;border-radius:980px;padding:8px 16px;box-shadow:0 1px 3px #0000001f}
+section button,#here button{background:var(--bg);box-shadow:none}
+#nav{flex-wrap:nowrap;overflow-x:auto;padding:2px}#nav button{flex:none}
+#here button{border-radius:12px}#here button[data-all]{color:var(--ble);text-align:center}
+#plan{border-radius:14px;overflow:hidden}#hint,small{color:var(--mut);font-size:13px}
+#sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+#sum div{background:var(--panel);border-radius:16px;padding:10px 4px;text-align:center;font-size:12px;color:var(--mut)}#sum b{display:block;font-size:26px;line-height:1.2}
+td,th{border-top:1px solid var(--line);padding:10px 2px;white-space:normal}tr:first-child td{border-top:0}
+td small{display:block}td+td{text-align:right}
+.meter{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.meter i{display:block;height:100%}
+#alerts div{padding:8px 0;border-top:1px solid var(--line)}#alerts div:first-child{border:0}
 </style></head><body>
 <h1>AA Battery fleet sim</h1>
 <div class="bar"><button id="help">Show walkthrough</button></div>
-<div id="veil" hidden></div><div id="tour" role="dialog" aria-labelledby="tt" hidden><h2 id="tt"></h2><p id="tp"></p><div class="bar"><button id="tb">Back</button><button id="tn">Next</button><button id="ts">Skip</button><span id="tc"></span></div></div>
+<div id="sum"></div><div id="veil" hidden></div><div id="tour" role="dialog" aria-labelledby="tt" hidden><h2 id="tt"></h2><p id="tp"></p><div class="bar"><button id="tb">Back</button><button id="tn">Next</button><button id="ts">Skip</button><span id="tc"></span></div></div>
 <div class="bar">
 <button id="play">Pause</button>
 <select id="speed" aria-label="Speed"><option value="1" selected>1 hour per tick</option><option value="6">6 hours per tick</option><option value="24">1 day per tick</option><option value="168">1 week per tick</option></select>
@@ -43,12 +62,12 @@ input[type=range]{width:100%}
 <section><div class="bar" id="nav"></div><div id="plan"></div><div class="bar"><button id="zi">Zoom in</button><button id="zo">Zoom out</button><span id="pop"></span></div>
 <div id="here"></div><div id="hint">Tap a device to inspect it, drag it to move it. Drag empty space to turn the building. Tap a room floor to send in a crowd. Colors: green healthy, amber change due within 15 days or usage spike, red replace, gray learning.</div></section>
 <section><h2>Battery change alerts</h2><div id="alerts"></div></section>
-<section class="scroll"><h2>Drain data</h2><table id="spec"></table></section>
-<section class="scroll"><h2>Local server</h2><table id="tbl"></table></section>
+<details class="scroll"><summary>Drain data</summary><table id="spec"></table></details>
+<section class="scroll"><h2>All devices</h2><table id="tbl"></table></section>
 </div><div>
 <section id="detail"></section>
 <section><h2>How busy is each room?</h2><div id="rooms"></div></section>
-<section><h2>Bluetooth log</h2><div id="log"></div></section>
+<details><summary>Bluetooth log</summary><div id="log"></div></details>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -252,7 +271,10 @@ $('here').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{d:pi
  log(all?`All batteries replaced in ${view.n}`:`#${x} battery replaced`);render()};
 function render(){drawDevs();navBar();
  $('clock').textContent=`Day ${Math.floor(hour/24)+1}, ${String(hour%24).padStart(2,'0')}:00`;
- $('tbl').innerHTML='<tr><th>Device</th><th>Room</th><th>Charge</th><th>Days left</th><th>State</th></tr>'+[...devs].sort((a,b)=>(a.rep?a.rep.days:1e9)-(b.rep?b.rep.days:1e9)).map(d=>{const r=d.rep,s=d.dead?'Replace':r?r.state:'Waiting';return`<tr data-i="${d.id}"><td>#${d.id} ${TYPES[d.type][0]}</td><td>${roomAt(d.x,d.y).n}</td><td>${d.dead?'0%':r?Math.round(r.soc*100)+'%':''}</td><td>${d.dead?0:r?Math.round(r.days):''}</td><td style="color:${color(s)}">${s}</td></tr>`}).join('');
+ $('tbl').innerHTML=[...devs].sort((a,b)=>(a.rep?a.rep.days:1e9)-(b.rep?b.rep.days:1e9)).map(d=>{const r=d.rep,st=d.dead?'Replace':r?r.state:'Waiting',pc=d.dead?0:r?Math.round(r.soc*100):null;
+ return`<tr data-i="${d.id}"><td><b>${TYPES[d.type][0]}</b><small>${roomAt(d.x,d.y).n}</small><span class="meter"><i style="width:${pc||0}%;background:${color(st)}"></i></span></td><td><b>${pc==null?'':pc+'%'}</b><small style="color:${color(st)}">${st}</small><small>${r&&!d.dead?Math.round(r.days)+' days':''}</small></td></tr>`}).join('');
+ const count=f=>devs.map(stateOf).filter(f).length;
+ put('sum',[['Devices',devs.length,'ink'],['Healthy',count(x=>x=='Healthy'),'ok'],['Attention',count(x=>x=='Change soon'||x=='Usage spike'),'warn'],['Replace',count(x=>x=='Replace'),'bad']].map(a=>`<div><b style="color:var(--${a[2]})">${a[1]}</b>${a[0]}</div>`).join(''));
  $('log').innerHTML=lines.join('<br>');
  $('alerts').innerHTML=devs.filter(d=>d.alert).sort((a,b)=>a.alert.due-b.alert.due).map(d=>`<div>#${d.id} ${TYPES[d.type][0]}, ${roomAt(d.x,d.y).n}: change by day ${d.alert.due}${d.alert.lead!=null?` (reached 10% ${Math.round(d.alert.lead)} days after alert)`:''}</div>`).join('')||'None due in the next 15 days.';detail()}
 function detail(){const d=devs.find(d=>d.id==sel),box=$('detail');
