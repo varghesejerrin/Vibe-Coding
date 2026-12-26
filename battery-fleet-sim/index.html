@@ -15,7 +15,8 @@ button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px s
 .grid{display:grid;gap:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 @media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
 section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;margin-bottom:12px}
-#plan{height:min(70vh,480px);touch-action:none;cursor:grab}canvas{display:block}
+#nav button{padding:10px 12px;font-size:15px}#nav button[aria-pressed=true]{background:var(--ink);color:var(--panel)}#here .row{display:flex;gap:6px}#here .row button:first-child{flex:1;min-width:0}#here .row button+button{width:auto;font-weight:700}#here button{display:block;width:100%;text-align:left;padding:12px;margin-top:6px;font-size:16px}
+#plan{height:max(360px,68vh);touch-action:none;cursor:grab}canvas{display:block}
 svg{width:100%;display:block;touch-action:manipulation}
 svg text{fill:var(--ink);font-size:13px}
 .room{fill:transparent;stroke:var(--ink);stroke-width:3}
@@ -39,8 +40,8 @@ input[type=range]{width:100%}
 <b id="clock"></b>
 </div>
 <div class="grid"><div>
-<section><div id="plan"></div><div class="bar"><button id="zi">Zoom in</button><button id="zo">Zoom out</button><span id="pop"></span></div>
-<div id="hint">Tap a device to inspect it, drag it to move it. Drag empty space to turn the building. Tap a room floor to send in a crowd. Colors: green healthy, amber change due within 15 days or usage spike, red replace, gray learning.</div></section>
+<section><div class="bar" id="nav"></div><div id="plan"></div><div class="bar"><button id="zi">Zoom in</button><button id="zo">Zoom out</button><span id="pop"></span></div>
+<div id="here"></div><div id="hint">Tap a device to inspect it, drag it to move it. Drag empty space to turn the building. Tap a room floor to send in a crowd. Colors: green healthy, amber change due within 15 days or usage spike, red replace, gray learning.</div></section>
 <section><h2>Battery change alerts</h2><div id="alerts"></div></section>
 <section class="scroll"><h2>Drain data</h2><table id="spec"></table></section>
 <section class="scroll"><h2>Local server</h2><table id="tbl"></table></section>
@@ -129,21 +130,38 @@ gl.setPixelRatio(Math.min(2,devicePixelRatio));host.appendChild(gl.domElement);
 scene.add(new T3.HemisphereLight(0xffffff,0x445566,.95));const sun=new T3.DirectionalLight(0xffffff,.45);sun.position.set(200,500,100);scene.add(sun);
 const P=(x,y,h=0)=>new T3.Vector3(x-300,h,y-240);
 const mat=c=>new T3.MeshLambertMaterial({color:c});
-function mesh(geo,c,pos,parent=scene){const m=new T3.Mesh(geo,mat(c));m.position.copy(pos);parent.add(m);return m}
+function mesh(geo,c,pos,parent=scene){const m=new T3.Mesh(geo,mat(c));m.castShadow=m.receiveShadow=true;m.position.copy(pos);parent.add(m);return m}
 const box=(w,h,d,c,pos,p)=>mesh(new T3.BoxGeometry(w,h,d),c,pos,p),cyl=(r,h,c,pos,p)=>mesh(new T3.CylinderGeometry(r,r,h,16),c,pos,p);
 function label(text,pos,size=90){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='#17212bdd';g.fillRect(0,8,256,48);g.fillStyle='#fff';g.font='28px sans-serif';g.textAlign='center';g.fillText(text,128,42);const sp=new T3.Sprite(new T3.SpriteMaterial({map:new T3.CanvasTexture(c)}));sp.position.copy(pos);sp.scale.set(size,size/4,1);scene.add(sp)}
-box(660,6,500,0x6d7880,P(310,240,-6));
+box(660,6,500,0x6f8f62,P(310,240,-6));
 const floors=[0x9fc4cf,0x9fc4cf,0xd9c29a,0xb5bfd6,0xc9c3b8,0xa8a29a];
 ROOMS.forEach((r,i)=>{const cx=r.x+r.w/2,cy=r.y+r.h/2,top=r.y<100,back=top?r.y:r.y+r.h,front=top?r.y+r.h:r.y;
  r.floor=box(r.w-4,4,r.h-4,floors[i],P(cx,cy,-1));r.floor.userData.room=r;
  const wall=(w,d,x,y)=>box(w,34,d,0xe8e4da,P(x,y,17));
  wall(r.w,5,cx,back);wall(5,r.h,r.x,cy);wall(5,r.h,r.x+r.w,cy);
  const seg=(r.w-60)/2;wall(seg,5,r.x+seg/2,front);wall(seg,5,r.x+r.w-seg/2,front);
- r.base=floors[i];{const c=document.createElement('canvas');c.width=320;c.height=256;const tex=new T3.CanvasTexture(c);r.sign={g:c.getContext('2d'),tex};const sp=new T3.Sprite(new T3.SpriteMaterial({map:tex}));sp.center.set(.5,0);sp.position.copy(P(cx,back,52));sp.scale.set(112,90,1);scene.add(sp)}
+ r.base=floors[i];{const c=document.createElement('canvas');c.width=320;c.height=256;const tex=new T3.CanvasTexture(c);r.sign={g:c.getContext('2d'),tex};const sp=new T3.Sprite(new T3.SpriteMaterial({map:tex}));r.sprite=sp;sp.center.set(.5,0);sp.position.copy(P(cx,back,52));sp.scale.set(112,90,1);scene.add(sp)}
 
  box(18,18,8,0x1d6fd1,P(r.nx,r.ny,30));r.led=mesh(new T3.SphereGeometry(4),0x1d6fd1,P(r.nx,r.ny,45))});
 box(30,60,40,0x2b343c,P(SERVER.x,SERVER.y,30));for(let i=0;i<4;i++)box(2,4,26,0x4cc38a,P(SERVER.x-16,SERVER.y,14+i*12));
 label('Local server',P(SERVER.x,SERVER.y,85));
+gl.shadowMap.enabled=true;gl.shadowMap.type=T3.PCFSoftShadowMap;sun.castShadow=true;sun.position.set(220,520,260);sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-420,right:420,top:420,bottom:-420,far:1200});
+function surface(base,line,wood){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
+ for(let i=0;i<1800;i++){g.fillStyle=i%2?'#0000000a':'#ffffff14';g.fillRect(Math.random()*256,Math.random()*256,3,3)}
+ g.strokeStyle=line;g.lineWidth=2;for(let i=0;i<=8;i++){g.beginPath();g.moveTo(0,i*32);g.lineTo(256,i*32);if(!wood){g.moveTo(i*32,0);g.lineTo(i*32,256)}g.stroke();if(wood){const x=(i*97)%256;g.beginPath();g.moveTo(x,i*32);g.lineTo(x,i*32+32);g.stroke()}}
+ return new T3.CanvasTexture(c)}
+const tile=surface('#dce5e8','#9aaab0'),woodF=surface('#b98a5a','#8a623c',true),carpet=surface('#8e98ad','#848ea3'),concrete=surface('#aaa79f','#97948c');
+[tile,tile,woodF,carpet,woodF,concrete].forEach((t,i)=>{const r=ROOMS[i];r.floor.material.map=t;r.floor.material.needsUpdate=true;r.base=0xffffff});
+box(600,2,56,0x7b8187,P(300,240,-1));
+const chair=(x,y)=>{box(18,4,18,0x3d4a5c,P(x,y,13));box(18,18,3,0x3d4a5c,P(x,y+8,24));cyl(2,12,0x222222,P(x,y,6))};
+const plant=(x,y)=>{cyl(9,14,0xa4603c,P(x,y,7));mesh(new T3.SphereGeometry(14,10,8),0x3f7d46,P(x,y,28))};
+for(const x of [100,290]){box(4,42,62,0x8fa3ad,P(x,44,21));box(60,26,2,0xbfe3f2,P(x-45,13,26));box(60,26,2,0xbfe3f2,P(x+45,13,26))}
+cyl(28,4,0x9c6b43,P(490,115,22));cyl(4,20,0x444444,P(490,115,11));chair(490,150);chair(490,75);box(26,60,28,0xe6e9eb,P(570,193,30));
+box(72,5,36,0x8b5e3c,P(100,375,22));for(const x of [70,130])box(4,20,30,0x444b52,P(x,375,10));box(26,18,3,0x15191d,P(100,365,37));chair(100,405);plant(182,452);
+box(100,2,70,0x9b4d4d,P(295,375,2));box(72,14,28,0x3f6f8f,P(295,378,9));box(72,26,8,0x3f6f8f,P(295,394,20));plant(215,452);plant(375,452);
+for(const x of [420,565]){box(36,50,18,0x7a6a55,P(x,450,25));box(16,14,16,0xc49a63,P(x-7,450,57));box(13,11,14,0xb3854f,P(x+10,450,56))}
+for(const y of [205,275])for(const x of [-10,625])plant(x,y);
 
 const nodes=new Map();
 const css=c=>getComputedStyle(document.documentElement).getPropertyValue(c.slice(4,-1)).trim();
@@ -193,6 +211,7 @@ function spawn(r){if(people.length>=30)return;const list=devs.filter(d=>!d.dead&
  const g=new T3.Group(),c=shirts[Math.floor(Math.random()*5)];scene.add(g);
  cyl(7,20,c,new T3.Vector3(0,20,0),g);mesh(new T3.SphereGeometry(7,12,12),0xc99274,new T3.Vector3(0,37,0),g);
  g.legs=[-3,3].map(x=>box(4,11,4,0x333b44,new T3.Vector3(x,5,0),g));
+ for(const x of [-9,9])box(3,16,3,c,new T3.Vector3(x,21,0),g);mesh(new T3.SphereGeometry(7.4,12,8,0,6.29,0,1.3),[0x2b1d14,0x6b4a2b,0x111111,0xc9a25e][Math.floor(Math.random()*4)],new T3.Vector3(0,38,-.5),g);
  const path=[[cx,240],[cx,door],goal,[cx,door],[cx,240],[-20,240]];g.position.copy(P(-20,240));
  people.push({g,path,i:0,wait:0,d})}
 function walk(dt,t){if(!running)return;
@@ -200,18 +219,19 @@ function walk(dt,t){if(!running)return;
  for(const p of [...people]){if(p.wait>0){p.wait-=dt;continue}
   const to=P(...p.path[p.i]),v=to.sub(p.g.position),dist=v.length(),step=90*dt;
   p.g.legs.forEach((l,k)=>l.position.z=Math.sin(t/90+k*3.14)*4);
-  if(dist>step){p.g.position.add(v.multiplyScalar(step/dist));continue}
+  if(dist>step){p.g.rotation.y=Math.atan2(v.x,v.z);p.g.position.add(v.multiplyScalar(step/dist));continue}
   p.g.position.add(v);
   if(p.i==2){p.wait=1.2;if(p.d&&devs.includes(p.d)){p.d.extra++;const n=nodes.get(p.d.id);n.scale.set(1.4,1.4,1.4)}}
   if(++p.i==p.path.length){scene.remove(p.g);people=people.filter(q=>q!=p)}}
  $('pop').textContent=people.length+' people inside'}
 
-let yaw=0,pitch=.95,zoom=1;
+let yaw=$('plan').clientWidth<$('plan').clientHeight?Math.PI/2:0,pitch=1.05,zoom=1,view=null,dist=0;const look=new T3.Vector3();
 let last=performance.now();
 function animate(t){const dt=Math.min(.05,(t-last)/1000);last=t;
  const w=host.clientWidth,h=host.clientHeight;gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
- const R=Math.max(850,1000/cam.aspect)*zoom;
- cam.position.set(R*Math.cos(pitch)*Math.sin(yaw),R*Math.sin(pitch),R*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,0,0);
+ const goal=view?P(view.x+view.w/2,view.y+view.h/2):new T3.Vector3(),far=(view?Math.max(390,310/cam.aspect):Math.max(750,(Math.abs(Math.sin(yaw))>.7?700:920)/cam.aspect))*zoom;
+ look.lerp(goal,.12);dist=dist?dist+(far-dist)*.12:far;ROOMS.forEach(r=>r.sprite.visible=!view);
+ cam.position.set(look.x+dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),look.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(look);
  walk(dt,t);nodes.forEach(g=>g.scale.lerp(new T3.Vector3(1,1,1),.08));
  while(dots.children.length){const m=dots.children[0];m.material.dispose();dots.remove(m)}
  pk=pk.filter(p=>t-p.t<600);
@@ -219,7 +239,18 @@ function animate(t){const dt=Math.min(.05,(t-last)/1000);last=t;
  const night=occupancy()<.3;sun.intensity=night?.1:.45;
  gl.render(scene,cam);requestAnimationFrame(animate)}
 
-function render(){drawDevs();
+const shown={};
+function put(id,h){if(shown[id]!=h)$(id).innerHTML=shown[id]=h}
+const inRoom=r=>devs.filter(d=>roomAt(d.x,d.y)==r);
+function navBar(){const dot=s=>`<span style="color:${color(s)}">●</span>`;
+ put('nav',`<button data-r="-1" aria-pressed="${!view}">All rooms</button>`+ROOMS.map((r,i)=>{const st=inRoom(r).map(stateOf),w=['Replace','Change soon','Usage spike','Learning','Healthy'].find(x=>st.includes(x));return`<button data-r="${i}" aria-pressed="${view==r}">${dot(w)} ${r.n}</button>`}).join(''));
+ put('here',view?`<button data-all="1"><b>Replace all batteries in ${view.n}</b></button>`+inRoom(view).map(d=>`<div class="row"><button data-d="${d.id}">${dot(stateOf(d))} ${TYPES[d.type][0]}: ${Math.round(d.soc*100)}%, ${stateOf(d)}</button><button data-x="${d.id}">Replace</button></div>`).join(''):'')}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=ROOMS[+b.dataset.r]||null;zoom=1;yaw=!view&&$('plan').clientWidth<$('plan').clientHeight?Math.PI/2:0;render()};
+$('here').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{d:pick,x,all}=b.dataset;
+ if(pick){sel=+pick;render();$('detail').scrollIntoView({behavior:'smooth'});return}
+ const list=all?inRoom(view):devs.filter(d=>d.id==x);list.forEach(reset);
+ log(all?`All batteries replaced in ${view.n}`:`#${x} battery replaced`);render()};
+function render(){drawDevs();navBar();
  $('clock').textContent=`Day ${Math.floor(hour/24)+1}, ${String(hour%24).padStart(2,'0')}:00`;
  $('tbl').innerHTML='<tr><th>Device</th><th>Room</th><th>Charge</th><th>Days left</th><th>State</th></tr>'+[...devs].sort((a,b)=>(a.rep?a.rep.days:1e9)-(b.rep?b.rep.days:1e9)).map(d=>{const r=d.rep,s=d.dead?'Replace':r?r.state:'Waiting';return`<tr data-i="${d.id}"><td>#${d.id} ${TYPES[d.type][0]}</td><td>${roomAt(d.x,d.y).n}</td><td>${d.dead?'0%':r?Math.round(r.soc*100)+'%':''}</td><td>${d.dead?0:r?Math.round(r.days):''}</td><td style="color:${color(s)}">${s}</td></tr>`}).join('');
  $('log').innerHTML=lines.join('<br>');
