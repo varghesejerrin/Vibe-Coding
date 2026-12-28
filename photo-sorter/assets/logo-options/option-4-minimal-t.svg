@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Tessera option 4: minimal T monogram">
+<title>Tessera — Option 4 Minimal T</title><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0071e3"/><stop offset=".42" stop-color="#bf5af2"/>
+<stop offset=".72" stop-color="#ff375f"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient></defs>
+<rect x="4" y="4" width="112" height="112" rx="30" fill="#1d1d1f"/>
+<path d="M30 36 H90" stroke="#f5f5f7" stroke-width="15" stroke-linecap="round"/>
+<path d="M60 36 V88" stroke="#f5f5f7" stroke-width="15" stroke-linecap="round"/>
+<circle cx="88" cy="88" r="9" fill="url(#g)"/>
+</svg>

@@ -186,3 +186,13 @@ a subtle ribbon swoosh.
 - PNG sizes generated locally (16–1024px, plus `favicon-32.png` and
   `apple-touch-icon.png` 180px) — binary files are not pushed through the
   GitHub connector; regenerate from `assets/logo.svg` as needed.
+
+### Tessera name — logo options (pending pick)
+
+Name chosen: **Tessera** — tagline "Your photos. Sorted. Beautifully."
+Site is **not renamed yet** until a logo is picked:
+
+1. `assets/logo-options/option-1-ribbon-t.svg` — Gradient Ribbon T
+2. `assets/logo-options/option-2-aperture-mosaic.svg` — Aperture Mosaic (tessera = mosaic tile)
+3. `assets/logo-options/option-3-photo-stack.svg` — Photo Stack
+4. `assets/logo-options/option-4-minimal-t.svg` — Minimal T monogram
