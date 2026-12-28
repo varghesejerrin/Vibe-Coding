@@ -842,3 +842,62 @@ body.auth-out .login-card,body.auth-pending .login-card{position:relative;z-inde
 .link-panel h3{margin:0 0 6px}
 .link-settings{margin-top:18px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08)}
 .link-settings .google-btn{width:100%}
+
+/* ===== Web/desktop overlap fixes (same audit as mobile, 761px+) =====
+   Causes: nav brand+links+long email exceeded ~1100px; logged-in content
+   column beside 372px login aside squeezed hero/bento (8vw headline,
+   fixed grids); ribbon bled -12vw; dropdown 560px could leave viewport;
+   editor sticky stage (56dvh + toolbar/save) + sticky bottom palette
+   covered tool panels on laptop-height screens. */
+.page-layout>*,.bento>*,.hero-visual>*,.nav-inner>*{min-width:0}
+.nav-links{flex-wrap:nowrap}
+.nav-links a,.help-btn{white-space:nowrap}
+.authbar{min-width:0}
+.authbar #authWho{min-width:0}
+@media(max-width:1180px){
+  .nav-inner{gap:16px;padding:0 16px}
+  .nav-links{gap:16px}
+  .authbar{gap:9px}
+  .authbar #authWho{max-width:170px}
+}
+@media(max-width:900px){
+  .authbar #authWho{display:none}
+  .brand{letter-spacing:.07em}
+}
+body.auth-out .login-ribbon,body.auth-pending .login-ribbon{inset:-40px 0 auto}
+.dropdown{max-width:calc(100vw - 32px)}
+.dropdown-wide{min-width:min(560px,calc(100vw - 32px))}
+.bento-card,.tile,.card{overflow-wrap:break-word}
+.bento-card h3,.section-title,.hero h1,.about-hero h1,.about-tesseract h2{overflow-wrap:break-word}
+/* Content column is narrower than viewport when login aside is present */
+@media(min-width:981px) and (max-width:1440px){
+  .hero{padding:72px 28px 56px}
+  .hero h1{font-size:clamp(42px,5.2vw,68px)}
+  .section{padding:76px 0}
+  .section-title{font-size:clamp(34px,4vw,48px)}
+  .bento-card{padding:26px;min-height:210px}
+  .login-aside{padding:44px 22px 28px 2px}
+}
+@media(min-width:761px) and (max-width:980px){
+  .hero{padding:72px 24px 56px}
+  .hero h1{font-size:clamp(42px,8vw,64px)}
+  .about-bento{grid-template-columns:1fr}
+  .picker-grid{grid-template-columns:1fr}
+}
+/* Editor on laptop heights: cap sticky stage so toolbar+photo+save fit,
+   palette gets solid backing + clearance so it never covers last panel */
+@media(min-width:761px){
+  .editor-box>.preview-panel{top:56px}
+  .preview-panel .compare{max-height:min(44dvh,520px)}
+  .preview-panel .compare>canvas{max-height:min(44dvh,520px)}
+  .preview-toolbar{gap:8px}
+  .preview-name{max-width:min(38%,340px)}
+  #editor.editor-page-panel .editor-box{padding-bottom:104px}
+  .tool-palette{background:rgba(28,28,30,.96);box-shadow:0 12px 34px rgba(0,0,0,.45)}
+  .editor-section{scroll-margin-top:calc(min(44dvh,520px) + 205px)}
+}
+@media(min-width:761px) and (max-height:800px){
+  .preview-panel .compare{max-height:36dvh}
+  .preview-panel .compare>canvas{max-height:36dvh}
+  .editor-section{scroll-margin-top:calc(36dvh + 205px)}
+}
