@@ -9,23 +9,33 @@
       <a class="nav-plain active" href="editor.html">Editor</a>
       <a class="nav-plain" href="about.html">About</a>
       <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="featuresMenu">Features <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="dropdown" id="featuresMenu" role="menu" aria-label="Features">
+        <div class="dropdown dropdown-wide" id="featuresMenu" role="menu" aria-label="Features">
           <a role="menuitem" href="sort.html"><strong>Sort</strong><span>Good, duplicates and review — automatically</span></a>
           <a role="menuitem" href="index.html#feature-duplicates"><strong>Duplicates</strong><span>Exact and near copies, best one kept</span></a>
-          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Enhance</strong><span>Pro editing tools for every keeper</span></a>
-          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Recommendations</strong><span>Plain-English fixes, one click to apply</span></a>
+          <a role="menuitem" href="editor.html?section=recommendations" data-editor-section="recommendations"><strong>Recommendations</strong><span>Plain-English fixes, one click to apply</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
+          <a role="menuitem" href="editor.html?section=layers" data-editor-section="layers"><strong>Layers</strong><span>Blend modes, opacity, adjustment layers</span></a>
+          <a role="menuitem" href="editor.html?section=masks" data-editor-section="masks"><strong>Masks</strong><span>Brush, gradient and radial masks</span></a>
+          <a role="menuitem" href="editor.html?section=healing" data-editor-section="healing"><strong>Healing &amp; background blur</strong><span>Spot heal, keep subject sharp</span></a>
+          <a role="menuitem" href="editor.html?section=text" data-editor-section="text"><strong>Text &amp; watermark</strong><span>Overlay text, watermark, flip, lens fix</span></a>
+          <a role="menuitem" href="editor.html?section=export" data-editor-section="export"><strong>Export presets</strong><span>Original, 2048, 1080, Instagram sizes</span></a>
+          <a role="menuitem" href="index.html#privacy"><strong>Privacy</strong><span>Photos never leave your computer</span></a>
+          <a role="menuitem" href="admin.html"><strong>Admin</strong><span>Owner-only usage dashboard</span></a>
         </div></div>
       <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="toolsMenu">Tools <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="dropdown" id="toolsMenu" role="menu" aria-label="Editing tools">
+        <div class="dropdown dropdown-wide" id="toolsMenu" role="menu" aria-label="Editing tools">
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>One-click looks</span></a>
           <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Basic</strong><span>Exposure, contrast, clarity, colour</span></a>
           <a role="menuitem" href="editor.html?section=hsl" data-editor-section="hsl"><strong>HSL</strong><span>Hue, saturation and luminance mixer</span></a>
           <a role="menuitem" href="editor.html?section=curve" data-editor-section="curve"><strong>Tone Curve</strong><span>Draggable curve and contrast presets</span></a>
           <a role="menuitem" href="editor.html?section=detail" data-editor-section="detail"><strong>Detail</strong><span>Sharpening and noise reduction</span></a>
           <a role="menuitem" href="editor.html?section=effects" data-editor-section="effects"><strong>Effects</strong><span>Vignette, grain, straighten, crop</span></a>
-          <a role="menuitem" href="editor.html?section=layers" data-editor-section="layers"><strong>Layers &amp; Masks</strong><span>Layers, brush/gradient/radial masks, healing</span></a>
-          <a role="menuitem" href="editor.html?section=text" data-editor-section="text"><strong>Text &amp; Watermark</strong><span>Overlay text, watermark, flip, lens</span></a>
+          <a role="menuitem" href="editor.html?section=layers" data-editor-section="layers"><strong>Layers</strong><span>Duplicate, fill, adjustment, blend</span></a>
+          <a role="menuitem" href="editor.html?section=masks" data-editor-section="masks"><strong>Masks</strong><span>Brush, gradient, radial, invert</span></a>
+          <a role="menuitem" href="editor.html?section=healing" data-editor-section="healing"><strong>Healing</strong><span>Spot heal + background blur</span></a>
+          <a role="menuitem" href="editor.html?section=text" data-editor-section="text"><strong>Text</strong><span>Overlay text anywhere</span></a>
+          <a role="menuitem" href="editor.html?section=watermark" data-editor-section="watermark"><strong>Watermark</strong><span>Position, size, opacity, flip, lens</span></a>
           <a role="menuitem" href="editor.html?section=export" data-editor-section="export"><strong>Export</strong><span>Size presets and JPG quality</span></a>
-          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
         </div></div>
     </nav>
     <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html#login" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
@@ -33,25 +43,27 @@
 <div class="picker-grid"><div class="picker card"><span class="step">1</span><label>Photo</label><p class="card-sub">Click a photo on the Sort page, or open one here.</p><button id="openPhotoBtn" class="btn btn-primary" type="button">Open a photo…</button><span class="folder-name" id="photoName">none chosen</span><input id="photoFallback" type="file" accept="image/*" hidden></div>
 <div class="picker card"><span class="step">2</span><label>Destination folder</label><p class="card-sub">Edited copies go to edited/ inside it, or download if none chosen.</p><button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button><span class="folder-name" id="dstName">none chosen</span></div></div>
 <p id="status" role="status"></p></div></section><!-- Editor -->
-<div data-gated id="editor" class="open editor-page-panel" aria-label="Photo editor">
+<div data-gated id="editor" class="open editor-page-panel editor-locked" aria-label="Photo editor">
   <div class="editor-box">
     <div class="editor-head">
       <h2 id="editorTitle">Edit photo</h2>
       <button id="closeEditorBtn" class="btn btn-ghost btn-small" type="button">Back to Sort</button>
     </div>
-    <div id="recommendations"></div>
-    <details class="editor-section" data-section="presets"><summary>Presets</summary>
+    <nav class="tool-palette" aria-label="All editor tools"><button type="button" class="tool-palette-btn" data-palette-section="presets"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg><strong>Presets</strong><span>One-click looks</span></button><button type="button" class="tool-palette-btn" data-palette-section="basic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/></svg><strong>Basic</strong><span>Exposure & colour</span></button><button type="button" class="tool-palette-btn" data-palette-section="hsl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 109 9M12 3v9l6-6"/></svg><strong>HSL</strong><span>Colour mixer</span></button><button type="button" class="tool-palette-btn" data-palette-section="curve"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20C9 20 10 4 20 4M4 4v16h16"/></svg><strong>Tone Curve</strong><span>Draggable curve</span></button><button type="button" class="tool-palette-btn" data-palette-section="detail"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><strong>Detail</strong><span>Sharpen & denoise</span></button><button type="button" class="tool-palette-btn" data-palette-section="effects"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8v8H8z"/></svg><strong>Effects</strong><span>Vignette, grain, crop</span></button><button type="button" class="tool-palette-btn" data-palette-section="layers"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><strong>Layers</strong><span>Blend & opacity</span></button><button type="button" class="tool-palette-btn" data-palette-section="masks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c6-1 13-8 14-14l-3-1C9 7 6 13 5 19z"/></svg><strong>Masks</strong><span>Brush / gradient / radial</span></button><button type="button" class="tool-palette-btn" data-palette-section="healing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.6-9.5-9C1 8 3 4.5 6.5 4.5c2 0 3.5 1 5.5 3 2-2 3.5-3 5.5-3C21 4.5 23 8 21.5 12 19 16.4 12 21 12 21z"/></svg><strong>Healing</strong><span>Spot heal & bg blur</span></button><button type="button" class="tool-palette-btn" data-palette-section="text"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14M12 5v14M9 19h6"/></svg><strong>Text</strong><span>Overlay text</span></button><button type="button" class="tool-palette-btn" data-palette-section="watermark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 110-18 9 9 0 010 18zM15 9.5a3.5 3.5 0 100 5"/></svg><strong>Watermark</strong><span>©, flip & lens</span></button><button type="button" class="tool-palette-btn" data-palette-section="export"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg><strong>Export</strong><span>Sizes & quality</span></button></nav>
+    <p class="editor-hint" id="editorHint">Open a photo above to enable every tool — tap any tool to preview what it does. Nothing is hidden.</p>
+    <div id="recommendations"><span class="grade">Recommendations</span> · Open a photo and plain-English fixes appear here, one click to apply.</div>
+    <details class="editor-section" data-section="presets"><summary><span class="summary-title">Presets<span class="summary-sub">Portrait · Golden Hour · B&W Pro · Wedding Soft · Street</span></span></summary>
       <div class="section-body"><div class="preset-row" id="presetRow" aria-label="Presets"></div></div>
     </details>
     <div class="compare" id="compare">
       <canvas id="beforeCanvas"></canvas>
       <div class="after-wrap" id="afterWrap"><canvas id="afterCanvas"></canvas></div>
       <div class="thirds" id="thirds" style="display:none"></div>
-      <span class="tag before">Before</span><span class="tag after">After</span>
+      <span class="compare-empty" id="compareEmpty">Your photo appears here — Before / After slider included</span><span class="tag before">Before</span><span class="tag after">After</span>
       <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison">
     </div>
     <div id="sliderGroups"></div>
-    <details class="editor-section" data-section="curve"><summary>Tone curve (drag the points)</summary>
+    <details class="editor-section" data-section="curve"><summary><span class="summary-title">Tone curve<span class="summary-sub">Drag the points · Linear / Medium / Strong</span></span></summary>
       <div class="section-body">
       <div class="preset-row segmented">
         <button type="button" data-curve="linear">Linear</button>
@@ -61,7 +73,7 @@
       <canvas id="curveCanvas" width="260" height="260"></canvas>
       </div>
     </details>
-    <details class="editor-section" data-section="finish"><summary>Crop, split toning &amp; finish</summary>
+    <details class="editor-section" data-section="finish"><summary><span class="summary-title">Crop, split toning &amp; finish<span class="summary-sub">Crop presets · split toning · rule of thirds</span></span></summary>
       <div class="section-body"><div class="sliders">
         <label>Crop preset
           <select id="cropSelect">
@@ -79,7 +91,7 @@
       </div></div>
     </details>
 
-    <details class="editor-section" data-section="layers"><summary>Layers</summary>
+    <details class="editor-section" data-section="layers"><summary><span class="summary-title">Layers<span class="summary-sub">Duplicate · fill · adjustment · blend modes · opacity</span></span></summary>
       <div class="section-body"><div class="preset-row">
         <button type="button" id="addDuplicateLayerBtn">Duplicate layer</button>
         <button type="button" id="addBlankLayerBtn">Colour fill layer</button>
@@ -88,7 +100,7 @@
       </div><div id="layerList"></div>
       <p class="small">Blend modes, opacity, visibility, reorder. Export flattens all layers. Adjustment layer = brighter/more saturated copy (approx).</p></div>
     </details>
-    <details class="editor-section" data-section="masks"><summary>Masks, healing &amp; background blur</summary>
+    <details class="editor-section" data-section="masks"><summary><span class="summary-title">Masks, Healing &amp; Background Blur<span class="summary-sub">Brush · gradient · radial · spot heal · blur</span></span></summary>
       <div class="section-body">
       <div class="preset-row" aria-label="Paint tools">
         <button type="button" data-pro-tool="brush">Brush mask</button>
@@ -122,7 +134,7 @@
       </div>
       <p class="small">Paint on the photo. Mask sliders apply only inside brush/gradient/radial mask. Healing clones a nearby patch (approx, best on skin/sky/plain areas).</p></div>
     </details>
-    <details class="editor-section" data-section="text"><summary>Text, watermark, flip &amp; lens</summary>
+    <details class="editor-section" data-section="text"><summary><span class="summary-title">Text &amp; Watermark<span class="summary-sub">Overlay text · watermark · flip · lens correction</span></span></summary>
       <div class="section-body"><div class="sliders">
         <label>Text overlay <input type="text" id="textValue" placeholder="Your text" maxlength="120"></label>
         <label>Text size <output id="out-textSize">6</output><input type="range" id="textSize" min="2" max="20" step="0.5" value="6"></label>
@@ -141,7 +153,7 @@
         <label>Lens vignette correction <output id="out-lensRange">0</output><input type="range" id="lensRange" min="0" max="100" value="0"></label>
       </div></div>
     </details>
-    <details class="editor-section" data-section="export"><summary>Export</summary>
+    <details class="editor-section" data-section="export"><summary><span class="summary-title">Export<span class="summary-sub">Original · 2048 · 1080 · Instagram · JPG quality</span></span></summary>
       <div class="section-body"><div class="sliders">
         <label>Export preset <select id="exportPreset">
           <option value="original">Original size (up to 4000px)</option>

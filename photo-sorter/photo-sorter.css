@@ -448,3 +448,45 @@ body.auth-out .login-aside,body.auth-pending .login-aside{position:relative;z-in
 @media(max-width:720px) and (prefers-reduced-motion:reduce){
   .ribbon-path{opacity:.40}
 }
+
+/* ===== Discoverability: tool palette, locked pre-photo editor, all-features ===== */
+.tool-palette{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:16px 0 6px;
+  position:sticky;top:64px;z-index:40;background:rgba(28,28,30,.88);padding:12px;
+  border-radius:20px;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+.tool-palette-btn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;
+  background:rgba(120,120,128,.18);color:#f5f5f7;border:0;border-radius:16px;padding:13px 14px;cursor:pointer;font:inherit}
+.tool-palette-btn:hover{background:rgba(0,113,227,.35)}
+.tool-palette-btn.active{background:var(--blue);color:#fff}
+.tool-palette-btn strong{font-size:15px;letter-spacing:-.01em}
+.tool-palette-btn span{font-size:12px;color:#a1a1a6;line-height:1.35}
+.tool-palette-btn.active span{color:rgba(255,255,255,.85)}
+@media(max-width:900px){.tool-palette{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:560px){.tool-palette{grid-template-columns:repeat(3,1fr);top:56px;padding:9px;gap:7px}
+  .tool-palette-btn{padding:10px}.tool-palette-btn span{display:none}}
+.editor-hint{color:#ffd60a;background:rgba(255,214,10,.12);border-radius:14px;
+  padding:12px 16px;font-size:15px;margin:10px 0}
+.summary-title{display:flex;flex-direction:column;gap:2px}
+.summary-sub{font-size:13px;font-weight:400;color:#98989f}
+.editor-locked .section-body,.editor-locked .actions{opacity:.45;pointer-events:none}
+.editor-locked .compare{opacity:.75}
+.compare{position:relative}
+.compare-empty{position:absolute;inset:auto 16px 16px 16px;text-align:center;color:#f5f5f7;
+  background:rgba(0,0,0,.45);border-radius:14px;padding:14px;font-size:15px;z-index:3}
+.dropdown-wide{min-width:560px;max-height:min(78vh,640px);overflow:auto}
+.has-dropdown.open .dropdown-wide{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+@media(max-width:900px){.dropdown-wide{min-width:min(92vw,560px)}}
+@media(max-width:640px){.has-dropdown.open .dropdown-wide{grid-template-columns:1fr}}
+a.bento-card.feature-card{display:block;color:inherit;text-decoration:none}
+a.bento-card.feature-card:hover{background:#1d1d1f}
+.feature-open{display:inline-block;margin-top:16px;color:#2997ff;font-weight:600;font-size:15px}
+.editor-section{scroll-margin-top:190px}
+@media(max-width:560px){.editor-section{scroll-margin-top:230px}}
+/* Desktop: photo sticky left, tool sections in right side panel */
+@media(min-width:1100px){
+  #editor.editor-page-panel .editor-box{max-width:1280px;display:grid;
+    grid-template-columns:minmax(0,1.12fr) 430px;column-gap:22px;align-items:start}
+  .editor-box>.editor-head,.editor-box>.tool-palette,.editor-box>.editor-hint,
+  .editor-box>#recommendations,.editor-box>.actions,.editor-box>.small{grid-column:1/-1}
+  .editor-box>.compare{grid-column:1;grid-row:5/span 16;position:sticky;top:196px}
+  .editor-box>details.editor-section,.editor-box>#sliderGroups{grid-column:2;min-width:0}
+}

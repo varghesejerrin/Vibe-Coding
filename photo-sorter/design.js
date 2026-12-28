@@ -60,7 +60,8 @@
   function openEditorSection(name) {
     var editor = document.getElementById("editor");
     if (!editor) { window.location.href = "editor.html?section=" + encodeURIComponent(name); return; }
-    if (!editor.classList.contains("open")) {
+    if (!editor.classList.contains("open") &&
+        document.body.dataset.page !== "editor") {
       pendingSection = name;
       var status = document.getElementById("status");
       if (status) {
@@ -71,7 +72,9 @@
       if (ws) ws.scrollIntoView({ behavior: "smooth" });
       return;
     }
-    var names = name === "effects" ? ["effects", "finish"] : [name];
+    var aliases = { effects: ["effects", "finish"], healing: ["masks"],
+      watermark: ["text"], recommendations: ["presets"] };
+    var names = aliases[name] || [name];
     var first = null;
     names.forEach(function (n) {
       var d = editor.querySelector('.editor-section[data-section="' + n + '"]');
@@ -80,6 +83,14 @@
         if (!first) first = d;
       }
     });
+    if (name === "healing") {
+      var healBtn = editor.querySelector('[data-pro-tool="heal"]');
+      if (healBtn && editor.classList.contains("open") &&
+          !editor.classList.contains("editor-locked")) healBtn.click();
+    }
+    document.querySelectorAll(".tool-palette-btn").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-palette-section") === name);
+    });
     if (first) {
       window.setTimeout(function () {
         first.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -87,6 +98,15 @@
     }
   }
   window.PhotoSorterUI = { openEditorSection: openEditorSection };
+  document.querySelectorAll(".tool-palette-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      openEditorSection(btn.getAttribute("data-palette-section"));
+    });
+  });
+  if (document.body.dataset.page === "editor") {
+    var qSection = new URLSearchParams(window.location.search).get("section");
+    if (qSection) window.setTimeout(function () { openEditorSection(qSection); }, 120);
+  }
 
   var editorEl = document.getElementById("editor");
   if (editorEl && "MutationObserver" in window) {
