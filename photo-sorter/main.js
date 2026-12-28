@@ -1,6 +1,6 @@
 "use strict";
 const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
-const OUTPUT_DIRS = ["good","duplicates","review","edited"];
+const OUTPUT_DIRS = ["good","duplicates","review","edits","edited"];
 const NEAR_DUP_MAX_HAMMING = 6;
 const hasFS = typeof window.showDirectoryPicker === "function";
 
@@ -874,18 +874,18 @@ async function editedBlob(photo, settings) {
 }
 async function saveEdited(photo, settings) {
   const blob = await editedBlob(photo, settings);
-  if (destHandle) await writeToDest("edited", safeName(editedName(photo.name)), blob);
+  if (destHandle) await writeToDest("edits", safeName(editedName(photo.name)), blob);
   else downloadBlob(blob, editedName(photo.name));
 }
 on("saveEditBtn", "onclick", async () => {
   await saveEdited(editing, editSettings);
-  status("Saved edited copy of " + editing.name + (destHandle ? " into edited/." : " (downloaded)."));
+  status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
   trackUsage("export_edited", { count: 1 });
 });
 on("batchBtn", "onclick", async () => {
   const good = photos.filter(p => p.category === "good");
   if (!confirm("Auto-fix " + good.length + " good photos using each photo's recommendations, saving copies to " +
-               (destHandle ? "edited/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
+               (destHandle ? "edits/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
   let done = 0;
   for (const p of good) { status("Auto-fixing… " + (++done) + " / " + good.length + " — " + p.name);
     await saveEdited(p, recommendedSettings(p)); }
@@ -1003,7 +1003,7 @@ async function applyEditToSelected() {
   const chosen = folderFiles.filter(f => folderChecked.has(f));
   if (!chosen.length) { status("Tick at least one photo checkbox first."); return; }
   if (!editing || !editSettings) { status("Open and edit one photo first, then apply its edit to the selected photos."); return; }
-  const where = destHandle ? "edited/ in " + destHandle.name : "a ZIP download (tessavue-edited.zip)";
+  const where = destHandle ? "edits/ in " + destHandle.name : "a ZIP download (tessavue-edited.zip)";
   if (!confirm("Apply the current edit to " + chosen.length + " selected photo" +
       (chosen.length === 1 ? "" : "s") + ", saving edited copies to " + where +
       "? Originals are never overwritten.")) return;
@@ -1014,8 +1014,8 @@ async function applyEditToSelected() {
     status("Applying edit… " + done + " / " + chosen.length + " — " + f.name);
     try {
       const blob = await editedBlob({ file: f, name: f.name }, editSettings);
-      if (destHandle) await writeToDest("edited", safeName(editedName(f.name)), blob);
-      else entries.push({ path: "edited/" + safeName(editedName(f.name)), blob });
+      if (destHandle) await writeToDest("edits", safeName(editedName(f.name)), blob);
+      else entries.push({ path: "edits/" + safeName(editedName(f.name)), blob });
     } catch (e) { failed++; }
   }
   if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-edited.zip");
