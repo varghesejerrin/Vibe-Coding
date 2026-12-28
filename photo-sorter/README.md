@@ -27,6 +27,20 @@ Open it in **Chrome or Edge** (folder access needs the File System Access API):
 🔒 Photos never leave your computer — scanning, sorting and editing all happen
 in the browser tab. Nothing is uploaded.
 
+## Login + admin usage monitoring (Firebase)
+
+Users sign up / log in with email + password (Firebase Auth); usage events
+(feature names + counts only, never photo names) go to Firestore, and the
+admin dashboard at `admin.html` shows total users, logins today/7d/30d,
+scans, photos sorted, most-used features/tools/presets, daily active users,
+per-user activity and recent events. Admin = email in `ADMIN_EMAILS`
+(`firebase-config.js`) or `role: "admin"` in Firestore.
+
+**Not connected yet?** The site runs in local/demo mode — tool usable, login
+disabled, banner shown. Follow [SETUP_FIREBASE.md](SETUP_FIREBASE.md) to create
+the free Firebase project, paste the config, enable Email/Password auth,
+publish `firestore.rules`, then sign up as admin first.
+
 Other browsers (Safari/Firefox): you can still pick a source folder, scan and
 edit; sorted photos download as a ZIP instead of writing to a destination folder.
 
@@ -85,6 +99,7 @@ python3 app.py --folder ~/Pictures/trip --sort     # copy into good/ duplicates/
 
 ## Safety
 
-- Browser version: no uploads, no external scripts/CDNs, single `index.html`.
+- Browser version: no photo uploads. Only external scripts are the official
+  Firebase 10.x compat SDKs from `gstatic.com` (auth + usage counts).
 - Python version binds to `127.0.0.1` only.
 - Originals untouched; output folders are never re-scanned; preview before sorting.

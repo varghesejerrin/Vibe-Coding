@@ -61,6 +61,12 @@
     linear-gradient(to bottom,transparent calc(33.33% - 1px),rgba(255,255,255,.45) 33.33%,transparent calc(33.33% + 1px)),
     linear-gradient(to bottom,transparent calc(66.66% - 1px),rgba(255,255,255,.45) 66.66%,transparent calc(66.66% + 1px))}
   @media(max-width:560px){.card{width:calc(50% - 6px)}}
+  .authbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#1a1a1a;border:1px solid #2c2c2c;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+  .authbar .who{color:#8fc1ff;font-weight:600}
+  #loginBox{background:#1a1a1a;border:1px solid #2c2c2c;border-radius:12px;padding:18px;margin-bottom:16px;display:none}
+  #loginBox input{display:block;width:100%;max-width:360px;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #444;background:#111;color:#eee;font-size:15px}
+  #authMsg{color:#f3d98b;font-size:14px;min-height:20px}
+  a{color:#8fc1ff}
 </style>
 </head>
 <body>
@@ -69,7 +75,23 @@
   <p class="sub">Pick a folder of pictures. It finds duplicates and blurry/dark shots, keeps the best copy,
   and copies everything sorted into <b>good/</b>, <b>duplicates/</b> and <b>review/</b> in your destination folder.
   Click any photo to enhance it. Originals are never deleted or overwritten.</p>
-  <div class="privacy">🔒 Private by design: photos never leave your computer. All scanning, sorting and editing happens in this browser tab — nothing is uploaded.</div>
+  <div class="authbar"><span id="authWho">Checking login…</span>
+    <span><a href="admin.html" id="adminLink" style="display:none">Admin dashboard</a>
+    <button id="logoutBtn" class="secondary" type="button" style="display:none;padding:7px 14px">Log out</button></span></div>
+  <div class="warn" id="localMode">Firebase not connected yet — local mode. The tool works on this
+  computer, login is disabled, and no usage data is sent anywhere. See SETUP_FIREBASE.md to connect.</div>
+  <div id="loginBox">
+    <h2 style="margin-top:0;text-transform:none">Log in to use Photo Sorter</h2>
+    <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+    <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="actions">
+      <button id="loginBtn" type="button">Log in</button>
+      <button id="signupBtn" class="secondary" type="button">Sign up</button>
+      <button id="resetBtn" class="secondary" type="button">Forgot password</button>
+    </div>
+    <p id="authMsg"></p>
+  </div>
+  <div class="privacy">🔒 Private by design: photos never leave your computer. All scanning, sorting and editing happens in this browser tab — nothing is uploaded. Only anonymous feature-usage counts (no photo names) are recorded when logged in.</div>
   <div class="warn" id="fsWarn">Your browser doesn't support direct folder access (Chrome or Edge recommended).
   You can still pick a source folder below, scan, edit, and download the sorted result as a ZIP file.</div>
 
@@ -152,6 +174,11 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth.js"></script>
 <script>
 "use strict";
 const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
@@ -169,6 +196,45 @@ let editSettings = null;
 const $ = id => document.getElementById(id);
 const status = msg => { $("status").textContent = msg; };
 if (!hasFS) $("fsWarn").style.display = "block";
+
+/* ---------- login gating (local mode when Firebase not connected) ---------- */
+function setToolEnabled(on) {
+  ["srcBtn","dstBtn"].forEach(id => $(id).disabled = !on);
+  if (!on) { $("scanBtn").disabled = true; $("sortBtn").disabled = true; $("batchBtn").disabled = true; }
+}
+if (window.PSAuth) {
+  PSAuth.onChange((user, role, configured) => {
+    if (!configured) {
+      $("localMode").style.display = "block";
+      $("authWho").textContent = "Local mode (no login)";
+      $("loginBox").style.display = "none"; $("logoutBtn").style.display = "none";
+      setToolEnabled(true);
+    } else if (user) {
+      $("localMode").style.display = "none"; $("loginBox").style.display = "none";
+      $("authWho").innerHTML = 'Signed in as <span class="who">' + user.email + "</span>" +
+        (role === "admin" ? " (admin)" : "");
+      $("logoutBtn").style.display = "";
+      $("adminLink").style.display = role === "admin" ? "" : "none";
+      setToolEnabled(true);
+    } else {
+      $("authWho").textContent = "Not signed in";
+      $("loginBox").style.display = "block"; $("logoutBtn").style.display = "none";
+      $("adminLink").style.display = "none";
+      setToolEnabled(false);
+    }
+  });
+  const authErr = e => { $("authMsg").textContent = (e && e.message) || String(e); };
+  $("loginBtn").onclick = () => PSAuth.signIn($("authEmail").value.trim(), $("authPassword").value)
+    .then(() => $("authMsg").textContent = "").catch(authErr);
+  $("signupBtn").onclick = () => PSAuth.signUp($("authEmail").value.trim(), $("authPassword").value)
+    .then(() => $("authMsg").textContent = "Account created — welcome!").catch(authErr);
+  $("resetBtn").onclick = () => {
+    const em = $("authEmail").value.trim();
+    if (!em) { $("authMsg").textContent = "Enter your email first."; return; }
+    PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
+  };
+  $("logoutBtn").onclick = () => PSAuth.signOut();
+}
 
 /* ---------- folder picking ---------- */
 async function collectFromHandle(dirHandle, prefix) {
@@ -442,6 +508,8 @@ $("scanBtn").onclick = async () => {
   }
   groupPhotos(photos);
   render();
+  { const c = counts(); trackUsage("scan", { total: photos.length, good: c.good,
+      duplicates: c.duplicates, review: c.review, skipped: skipped.length }); }
   $("sortBtn").disabled = photos.length === 0;
   $("batchBtn").disabled = !photos.some(p => p.category === "good");
 };
@@ -498,12 +566,15 @@ $("sortBtn").onclick = async () => {
       await writeToDest(p.category, p.name, p.file);
     }
     status("Done — copied " + photos.length + " photos into " + destHandle.name + ". Originals untouched.");
+    { const c = counts(); trackUsage("sort", { total: photos.length, good: c.good,
+        duplicates: c.duplicates, review: c.review }); }
   } else {
     status("Building ZIP…");
     const entries = [];
     for (const p of photos) entries.push({ path: p.category + "/" + p.name, blob: p.file });
     downloadBlob(await makeZip(entries), "photo-sorter-sorted.zip");
     status("Downloaded photo-sorter-sorted.zip with good/ duplicates/ review/ inside.");
+    trackUsage("zip_download", { total: photos.length });
   }
 };
 
@@ -759,6 +830,7 @@ async function openEditor(photo) {
   $("cropSelect").value = "original"; $("splitSelect").value = "none";
   drawEditor(); drawCurve();
   $("editor").classList.add("open");
+  trackUsage("edit_open", { grade: photoGrade(photo) });
 }
 function buildPresets() {
   $("presetRow").innerHTML = Object.keys(PRESETS).map(name =>
@@ -766,6 +838,7 @@ function buildPresets() {
   $("presetRow").querySelectorAll("button").forEach(btn => btn.onclick = () => {
     editSettings = applyPatch(defaultSettings(), PRESETS[btn.dataset.preset]);
     syncEditor(); status("Preset applied: " + btn.dataset.preset);
+    trackUsage("preset_applied", { preset: btn.dataset.preset });
   });
 }
 function buildRecommendations() {
@@ -777,6 +850,7 @@ function buildRecommendations() {
       (r.patch ? '<button type="button" data-rec="' + i + '">Apply</button>' : "") + "</li>").join("") + "</ul>";
   $("recommendations").querySelectorAll("button[data-rec]").forEach(btn => btn.onclick = () => {
     editSettings = applyPatch(editSettings, recs[Number(btn.dataset.rec)].patch); syncEditor();
+    trackUsage("recommendation_applied", { count: 1 });
   });
 }
 function sliderHTML(key,label,min,max,step) {
@@ -792,6 +866,7 @@ function buildSliders() {
   SLIDER_GROUPS.flatMap(g => g[1]).forEach(([key]) => {
     $("sl-" + key).oninput = e => { editSettings[key] = Number(e.target.value);
       $("out-" + key).textContent = e.target.value; drawEditor(); };
+    $("sl-" + key).onchange = () => trackTool(key);
   });
 }
 function buildHslSliders() {
@@ -806,6 +881,7 @@ function buildHslSliders() {
       editSettings.hsl[band][kind] = Number(e.target.value);
       $("out-hsl-" + band + "-" + kind).textContent = e.target.value; drawEditor();
     };
+    $("sl-hsl-" + band + "-" + kind).onchange = () => trackTool("hsl_" + band + "_" + kind);
   }));
 }
 function syncEditor() {
@@ -832,11 +908,12 @@ function updateCompare() {
   $("afterWrap").style.clipPath = "inset(0 0 0 " + Number($("compareRange").value) + "%)";
 }
 $("compareRange").oninput = updateCompare;
-$("cropSelect").onchange = e => { editSettings.crop = e.target.value; drawEditor(); };
-$("splitSelect").onchange = e => { editSettings.split = e.target.value; drawEditor(); };
+$("cropSelect").onchange = e => { editSettings.crop = e.target.value; drawEditor(); trackTool("crop"); };
+$("splitSelect").onchange = e => { editSettings.split = e.target.value; drawEditor(); trackTool("split_toning"); };
 $("thirdsToggle").onchange = e => { $("thirds").style.display = e.target.checked ? "block" : "none"; };
 document.querySelectorAll("button[data-curve]").forEach(btn => btn.onclick = () => {
   editSettings = applyPatch(editSettings, { curve: btn.dataset.curve }); drawEditor(); drawCurve();
+  trackTool("tone_curve");
 });
 /* draggable tone-curve points */
 function drawCurve() {
@@ -872,8 +949,8 @@ $("curveCanvas").addEventListener("pointermove", e => {
 });
 window.addEventListener("pointerup", () => dragPoint = -1);
 
-$("autoBtn").onclick = () => { editSettings = autoSettings(editing); syncEditor(); };
-$("applyRecsBtn").onclick = () => { editSettings = recommendedSettings(editing); syncEditor(); };
+$("autoBtn").onclick = () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); };
+$("applyRecsBtn").onclick = () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); };
 $("resetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
 $("closeEditorBtn").onclick = () => $("editor").classList.remove("open");
 
@@ -892,6 +969,7 @@ async function saveEdited(photo, settings) {
 $("saveEditBtn").onclick = async () => {
   await saveEdited(editing, editSettings);
   status("Saved edited copy of " + editing.name + (destHandle ? " into edited/." : " (downloaded)."));
+  trackUsage("export_edited", { count: 1 });
   $("editor").classList.remove("open");
 };
 $("batchBtn").onclick = async () => {
@@ -902,6 +980,7 @@ $("batchBtn").onclick = async () => {
   for (const p of good) { status("Auto-fixing… " + (++done) + " / " + good.length + " — " + p.name);
     await saveEdited(p, recommendedSettings(p)); }
   status("Done — " + good.length + " auto-fixed copies saved. Originals untouched.");
+  trackUsage("batch_autofix", { count: good.length });
 };
 
 </script>
