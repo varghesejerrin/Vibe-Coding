@@ -901,3 +901,13 @@ body.auth-out .login-ribbon,body.auth-pending .login-ribbon{inset:-40px 0 auto}
   .preview-panel .compare>canvas{max-height:36dvh}
   .editor-section{scroll-margin-top:calc(36dvh + 205px)}
 }
+
+/* Editor overlap final: desktop no sticky stage/palette covering panels */
+@media(min-width:761px){
+  .editor-box>.preview-panel{position:static;top:auto;z-index:auto}
+  .editor-box>.tool-palette{order:2;position:static;bottom:auto;top:auto;z-index:auto;margin:14px 0 4px}
+  .preview-panel .compare{max-height:min(58dvh,640px)}
+  .preview-panel .compare>canvas{max-height:min(58dvh,640px)}
+  .editor-section{scroll-margin-top:76px}
+  #editor.editor-page-panel .editor-box{padding-bottom:40px}
+}
