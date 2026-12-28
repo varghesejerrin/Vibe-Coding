@@ -179,28 +179,28 @@ Remaining steps for the owner (console/account level, cannot be done in code):
 
 ## Logo
 
-Apple-style mark: gradient squircle (blue → purple → pink → orange, matching
-the login ribbon), stacked photo cards, aperture, green sort-check badge and
-a subtle ribbon swoosh.
+**Tessavue — Elegant Enso T** (picked by Jerrin, 2026-12-28): hairline enso
+ring, fine indigo T, vermillion seal dot in the ring gap. Tagline
+"Your photos. Sorted. Beautifully." By Tesseract Photography, a KJV
+Holdings product.
 
-- `assets/logo.svg` — icon only (nav, login, About)
-- `assets/logo-primary.svg` — primary lockup, dark text (light backgrounds)
+- `assets/logo.svg` — Elegant Enso T icon (nav, login gate, hero, About)
+- `assets/favicon.svg` — optical small variant (thicker strokes for 16px)
+- `assets/logo-primary.svg` — lockup, dark text (light backgrounds)
 - `assets/logo-dark.svg` — lockup, light text (dark backgrounds)
-- `assets/favicon.svg` — browser favicon (linked on every page)
-- PNG sizes generated locally (16–1024px, plus `favicon-32.png` and
-  `apple-touch-icon.png` 180px) — binary files are not pushed through the
-  GitHub connector; regenerate from `assets/logo.svg` as needed.
+- Source options kept in `assets/logo-elegant/`, `assets/logo-options/`,
+  `assets/logo-options-japanese/`, `assets/logo-options-japanese-font/`,
+  `assets/logo-final-wix/`.
+- PNG sizes are binary and not pushed through the GitHub connector;
+  regenerate from `assets/logo.svg` as needed.
 
-### Tessavue logo options (pending pick)
+### Japanese font
 
-Name chosen: **Tessavue** — tagline "Your photos. Sorted. Beautifully."
-By Tesseract Photography, a KJV Holdings product. The site is renamed to
-Tessavue; the current in-site logo is option 3 geometry until Jerrin picks:
-
-1. `assets/logo-options/option-1-ribbon-t.svg` — Gradient Ribbon T
-2. `assets/logo-options/option-2-aperture-mosaic.svg` — Aperture Mosaic (four tiles, aperture centre)
-3. `assets/logo-options/option-3-photo-stack.svg` — Photo Stack
-4. `assets/logo-options/option-4-minimal-t.svg` — Minimal T monogram
-
-Each option also has a wordmark lockup (`option-N-*-lockup.svg`):
-icon + "Tessavue" + "Your photos. Sorted. Beautifully."
+Wordmark/brand uses a Japanese mincho font stack:
+`'Shippori Mincho','Zen Old Mincho','Noto Serif JP',Georgia,serif`.
+Self-hosting a subset WOFF2 is not feasible through the GitHub connector
+(binary files cannot be pushed, and CSP is `font-src 'self'`), so no webfont
+is loaded and no visitor IP is sent to a font CDN — devices with a Japanese
+serif installed render mincho, others fall back to Georgia/serif. To
+self-host later: add subset WOFF2 under `assets/fonts/` via a normal git
+push and an `@font-face` rule (fonts are SIL OFL, embedding allowed).
