@@ -125,6 +125,15 @@
   var dropdowns = Array.prototype.slice.call(
     document.querySelectorAll(".has-dropdown"));
 
+  /* Lock page scroll while the burger menu is open (mobile): the panel
+   * is capped to the viewport and scrolls internally, so swiping moves
+   * the menu, not the page behind it. Desktop dropdowns sit under the
+   * sticky nav with their own internal scroll + overscroll containment. */
+  function syncNavLock() {
+    var locked = !!(navLinks && navLinks.classList.contains("mobile-open"));
+    document.documentElement.classList.toggle("nav-locked", locked);
+    document.body.classList.toggle("nav-locked", locked);
+  }
   function closeDropdowns(except) {
     dropdowns.forEach(function (item) {
       if (item === except) return;
@@ -132,10 +141,12 @@
       var btn = item.querySelector(".nav-drop-btn");
       if (btn) btn.setAttribute("aria-expanded", "false");
     });
+    syncNavLock();
   }
   function closeMobileMenu() {
     if (navLinks) navLinks.classList.remove("mobile-open");
     if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+    syncNavLock();
   }
 
   dropdowns.forEach(function (item) {
@@ -207,9 +218,17 @@
       navLinks.classList.toggle("mobile-open", willOpen);
       menuBtn.setAttribute("aria-expanded", String(willOpen));
       if (!willOpen) closeDropdowns(null);
+      syncNavLock();
     });
     navLinks.querySelectorAll(".nav-plain").forEach(function (link) {
       link.addEventListener("click", closeMobileMenu);
+    });
+    window.addEventListener("resize", function () {
+      if (window.innerWidth > 760 &&
+          navLinks.classList.contains("mobile-open")) {
+        closeDropdowns(null);
+        closeMobileMenu();
+      }
     });
   }
 

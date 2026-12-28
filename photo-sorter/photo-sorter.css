@@ -249,6 +249,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .nav-chevron{transition:transform .25s}
 .has-dropdown.open .nav-chevron{transform:rotate(180deg)}
 .dropdown{position:absolute;top:calc(100% + 12px);left:50%;min-width:308px;padding:10px;
+  /* Panel stays under the sticky nav and scrolls internally — the page
+     behind it never has to move to reach the last items. */
+  max-height:calc(100vh - 84px);max-height:calc(100dvh - 84px);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   background:rgba(251,251,253,.86);border:1px solid var(--line);border-radius:20px;
   box-shadow:0 24px 60px rgba(0,0,0,.16),0 4px 16px rgba(0,0,0,.08);
   -webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
@@ -271,19 +275,31 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 @media(max-width:760px){
   .nav-menu-btn{display:flex}
   .nav-links{display:none}
+  /* Burger panel: fixed under the sticky nav, capped to the viewport and
+     scrolls internally (Features/Tools expanded included) instead of
+     running past the bottom of the phone screen. */
   .nav-links.mobile-open{display:flex;flex-direction:column;align-items:stretch;gap:2px;
     position:absolute;top:100%;left:0;right:0;padding:14px 22px 22px;
+    max-height:calc(100vh - 52px);max-height:calc(100dvh - 52px);
+    overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
     background:var(--nav-bg);border-bottom:1px solid var(--line);
     -webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
   .nav-links.mobile-open .nav-drop-btn{font-size:17px;font-weight:600;width:100%;
     justify-content:space-between;padding:12px 2px}
   .nav-links.mobile-open .nav-plain{font-size:17px;font-weight:600;padding:12px 2px}
+  /* Inside the burger panel the dropdown flows with the panel — one
+     internal scroll for the whole menu, no nested scroller. */
   .nav-links.mobile-open .dropdown{position:static;min-width:0;padding:0 0 8px 12px;
+    max-height:none;overflow:visible;
     background:transparent;border:0;box-shadow:none;backdrop-filter:none;
     -webkit-backdrop-filter:none;transform:none;display:none}
   .nav-links.mobile-open .has-dropdown.open .dropdown{display:block;opacity:1;
     visibility:visible;pointer-events:auto;transform:none}
 }
+
+/* While the burger menu is open the page behind it must not scroll;
+   only the menu panel scrolls. Toggled by design.js. */
+html.nav-locked,body.nav-locked{overflow:hidden;overscroll-behavior:none}
 .bento-card{scroll-margin-top:76px}
 
 /* ===== Two-column layout: content left, sticky login right ===== */
@@ -473,7 +489,7 @@ body.auth-out .login-aside,body.auth-pending .login-aside{position:relative;z-in
 .compare{position:relative}
 .compare-empty{position:absolute;inset:auto 16px 16px 16px;text-align:center;color:#f5f5f7;
   background:rgba(0,0,0,.45);border-radius:14px;padding:14px;font-size:15px;z-index:3}
-.dropdown-wide{min-width:560px;max-height:min(78vh,640px);overflow:auto}
+.dropdown-wide{min-width:560px;max-height:min(78vh,640px);max-height:min(78dvh,640px);overflow-y:auto;overscroll-behavior:contain}
 .has-dropdown.open .dropdown-wide{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 @media(max-width:900px){.dropdown-wide{min-width:min(92vw,560px)}}
 @media(max-width:640px){.has-dropdown.open .dropdown-wide{grid-template-columns:1fr}}
