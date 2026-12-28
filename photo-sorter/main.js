@@ -1,6 +1,6 @@
 "use strict";
 const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
-const OUTPUT_DIRS = ["good","duplicates","review","edits","edited"];
+const OUTPUT_DIRS = ["good","duplicates","review","edits","edited","enhanced"];
 const NEAR_DUP_MAX_HAMMING = 6;
 const hasFS = typeof window.showDirectoryPicker === "function";
 
@@ -730,9 +730,13 @@ async function openEditor(photo) {
   trackUsage("edit_open", { grade: photoGrade(photo) });
 }
 function buildPresets() {
-  $("presetRow").innerHTML = Object.keys(PRESETS).map(name =>
+  $("presetRow").innerHTML =
+    '<button type="button" class="preset-auto" data-auto-enhance="1" title="One tap: fix exposure, colour and sharpness for this photo">✨ Auto Enhance</button>' +
+    Object.keys(PRESETS).map(name =>
     '<button type="button" data-preset="' + esc(name) + '">' + esc(name) + "</button>").join("");
-  $("presetRow").querySelectorAll("button").forEach(btn => btn.onclick = () => {
+  const autoTile = $("presetRow").querySelector("[data-auto-enhance]");
+  if (autoTile) autoTile.onclick = applyAutoEnhance;
+  $("presetRow").querySelectorAll("button[data-preset]").forEach(btn => btn.onclick = () => {
     editSettings = applyPatch(defaultSettings(), PRESETS[btn.dataset.preset]);
     syncEditor(); status("Preset applied: " + btn.dataset.preset);
     trackUsage("preset_applied", { preset: btn.dataset.preset });
@@ -743,8 +747,16 @@ function buildRecommendations() {
   $("recommendations").innerHTML =
     '<span class="grade">Grade ' + photoGrade(editing) + "</span> · Score " + editing.score +
     "/100 · Suggested preset: <b>" + bestPreset(editing) + "</b>" +
+    ' <span class="rec-actions"><button type="button" class="rec-apply-all" data-rec-all="1">Apply all recommendations</button>' +
+    '<button type="button" class="rec-auto" data-rec-auto="1">✨ Auto Enhance</button></span>' +
     "<ul>" + recs.map((r,i) => "<li>" + esc(r.text) +
       (r.patch ? '<button type="button" data-rec="' + i + '">Apply</button>' : "") + "</li>").join("") + "</ul>";
+  const recAll = $("recommendations").querySelector("[data-rec-all]");
+  if (recAll) recAll.onclick = () => { editSettings = recommendedSettings(editing); syncEditor();
+    status("All recommendations applied to " + editing.name + ".");
+    trackUsage("recommendation_applied", { count: recs.length }); };
+  const recAuto = $("recommendations").querySelector("[data-rec-auto]");
+  if (recAuto) recAuto.onclick = applyAutoEnhance;
   $("recommendations").querySelectorAll("button[data-rec]").forEach(btn => btn.onclick = () => {
     editSettings = applyPatch(editSettings, recs[Number(btn.dataset.rec)].patch); syncEditor();
     trackUsage("recommendation_applied", { count: 1 });
@@ -852,7 +864,44 @@ if ($("curveCanvas")) $("curveCanvas").addEventListener("pointermove", e => {
 });
 window.addEventListener("pointerup", () => dragPoint = -1);
 
-on("autoBtn", "onclick", () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); });
+function applyAutoEnhance() {
+  if (!editing) { status("Open a photo first, then tap Auto Enhance."); return; }
+  editSettings = autoSettings(editing); syncEditor();
+  status("✨ Auto Enhance applied to " + editing.name + " — tweak any slider, or tap Done.");
+  trackUsage("auto_enhance", {});
+}
+on("autoBtn", "onclick", applyAutoEnhance);
+on("autoEnhanceBtn", "onclick", applyAutoEnhance);
+async function autoEnhanceFiles(chosen, label) {
+  if (!chosen.length) { status(label === "all"
+    ? "Choose a folder first, then Auto-enhance all."
+    : "Tick at least one photo checkbox first."); return; }
+  const where = destHandle ? "edits/ in " + destHandle.name : "a ZIP download (tessavue-auto-enhanced.zip)";
+  if (!confirm("✨ Auto-enhance " + chosen.length + " " + label + " photo" +
+      (chosen.length === 1 ? "" : "s") + "? Each photo is analysed on its own " +
+      "(exposure, colour, sharpness + recommendations), saving copies to " + where +
+      ". Originals are never overwritten.")) return;
+  const btns = document.querySelectorAll(".auto-batch-btn");
+  btns.forEach(b => b.disabled = true);
+  const entries = []; let done = 0, failed = 0;
+  for (const f of chosen) {
+    status("✨ Auto-enhancing… " + (++done) + " / " + chosen.length + " — " + f.name);
+    try {
+      const photo = await analyze(f);
+      const blob = await editedBlob(photo, recommendedSettings(photo));
+      if (destHandle) await writeToDest("edits", safeName(editedName(f.name)), blob);
+      else entries.push({ path: "edits/" + safeName(editedName(f.name)), blob });
+    } catch (e) { failed++; }
+  }
+  if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-auto-enhanced.zip");
+  status("Done — " + (chosen.length - failed) + " auto-enhanced copies saved to " + where +
+    (failed ? " · " + failed + " failed" : "") + ". Originals untouched.");
+  trackUsage("batch_auto_enhance", { count: chosen.length - failed });
+  updateFolderSelectionUI();
+}
+document.querySelectorAll("[data-auto-batch]").forEach(b => b.onclick = () =>
+  autoEnhanceFiles(b.dataset.autoBatch === "all" ? folderFiles.slice(0, 200)
+    : folderFiles.filter(f => folderChecked.has(f)), b.dataset.autoBatch));
 on("applyRecsBtn", "onclick", () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); });
 on("editorResetBtn", "onclick", () => { editSettings = defaultSettings(); if (window.resetProEditor) resetProEditor(); syncEditor(); setDirty(false); });
 on("closeEditorBtn", "onclick", () => { if (!confirmSwitch()) return; window.location.href = "sort.html"; });
@@ -886,13 +935,28 @@ on("saveEditBtn", "onclick", async () => {
 });
 on("batchBtn", "onclick", async () => {
   const good = photos.filter(p => p.category === "good");
-  if (!confirm("Auto-fix " + good.length + " good photos using each photo's recommendations, saving copies to " +
-               (destHandle ? "edits/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
-  let done = 0;
-  for (const p of good) { status("Auto-fixing… " + (++done) + " / " + good.length + " — " + p.name);
-    await saveEdited(p, recommendedSettings(p)); }
-  status("Done — " + good.length + " auto-fixed copies saved. Originals untouched.");
-  trackUsage("batch_autofix", { count: good.length });
+  if (!good.length) { status("Scan first — Auto Enhance works on the good photos."); return; }
+  const where = destHandle ? "enhanced/ in " + destHandle.name
+    : "a ZIP download (tessavue-enhanced.zip, enhanced/ inside)";
+  if (!confirm("✨ Auto Enhance " + good.length + " good photo" + (good.length === 1 ? "" : "s") +
+      "? Each is analysed on its own (exposure, colour, sharpness + recommendations), " +
+      "saving enhanced copies to " + where + ". Originals are never overwritten.")) return;
+  const btn = $("batchBtn"); btn.disabled = true;
+  const entries = []; let done = 0, failed = 0;
+  for (const p of good) {
+    btn.textContent = "✨ Enhancing… " + (++done) + " / " + good.length;
+    status("✨ Auto-enhancing good photos… " + done + " / " + good.length + " — " + p.name);
+    try {
+      const blob = await editedBlob(p, recommendedSettings(p));
+      if (destHandle) await writeToDest("enhanced", safeName(editedName(p.name)), blob);
+      else entries.push({ path: "enhanced/" + safeName(editedName(p.name)), blob });
+    } catch (e) { failed++; }
+  }
+  if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-enhanced.zip");
+  btn.textContent = "✨ Auto Enhance good photos"; btn.disabled = false;
+  status("Done — " + (good.length - failed) + " enhanced copies saved to " + where +
+    (failed ? " · " + failed + " failed" : "") + ". Originals untouched.");
+  trackUsage("batch_auto_enhance_good", { count: good.length - failed });
 });
 
 
@@ -955,6 +1019,9 @@ function updateFolderSelectionUI() {
   if ($("previewSaveAllBtn")) $("previewSaveAllBtn").disabled = !folderFiles.length || !editing;
   if ($("previewSaveBtn")) $("previewSaveBtn").disabled = !editing;
   ["doneEditBtn","doneEditBtnTop","expandPreviewBtn"].forEach(id => { if ($(id)) $(id).disabled = !editing; });
+  if ($("autoEnhanceBtn")) $("autoEnhanceBtn").disabled = !editing;
+  document.querySelectorAll('[data-auto-batch="selected"]').forEach(b => b.disabled = n === 0);
+  document.querySelectorAll('[data-auto-batch="all"]').forEach(b => b.disabled = !folderFiles.length);
   if ($("bigSaveSelectedBtn")) $("bigSaveSelectedBtn").disabled = n === 0 || !editing;
   if ($("bigSaveAllBtn")) $("bigSaveAllBtn").disabled = !folderFiles.length || !editing;
   if ($("bigSaveBtn")) $("bigSaveBtn").disabled = !editing;
