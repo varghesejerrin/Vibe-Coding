@@ -36,7 +36,7 @@
           <p class="card-sub">Where sorted copies go.</p>
           <button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button>
           <span class="folder-name" id="dstName">none chosen</span>
-          <div class="hint">Creates <b>good/</b>, <b>duplicates/</b>, <b>review/</b> (and <b>edited/</b> for enhanced copies) inside it.
+          <div class="hint">Creates <b>good/</b>, <b>duplicates/</b>, <b>review/</b> (<b>edits/</b> for editor saves, <b>enhanced/</b> for Auto Enhance) inside it.
           Existing files are never overwritten — a number is added instead.</div>
         </div>
       </div>
@@ -44,7 +44,7 @@
       <div class="actions actions-main reveal">
         <button id="scanBtn" class="btn btn-primary btn-large" type="button" disabled>Scan (preview)</button>
         <button id="sortBtn" class="btn btn-dark btn-large" type="button" disabled>Sort — copy into destination</button>
-        <button id="batchBtn" class="btn btn-secondary btn-large" type="button" disabled>Auto-fix all good photos</button>
+        <button id="batchBtn" class="btn auto-enhance-btn btn-large" type="button" disabled title="Analyse each good photo and save an enhanced copy to enhanced/">✨ Auto Enhance good photos</button>
       </div>
       <p id="status" role="status"></p>
       <div id="out"></div>

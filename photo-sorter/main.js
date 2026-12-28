@@ -1,6 +1,6 @@
 "use strict";
 const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
-const OUTPUT_DIRS = ["good","duplicates","review","edits","edited"];
+const OUTPUT_DIRS = ["good","duplicates","review","edits","edited","enhanced"];
 const NEAR_DUP_MAX_HAMMING = 6;
 const hasFS = typeof window.showDirectoryPicker === "function";
 
@@ -935,13 +935,28 @@ on("saveEditBtn", "onclick", async () => {
 });
 on("batchBtn", "onclick", async () => {
   const good = photos.filter(p => p.category === "good");
-  if (!confirm("Auto-fix " + good.length + " good photos using each photo's recommendations, saving copies to " +
-               (destHandle ? "edits/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
-  let done = 0;
-  for (const p of good) { status("Auto-fixing… " + (++done) + " / " + good.length + " — " + p.name);
-    await saveEdited(p, recommendedSettings(p)); }
-  status("Done — " + good.length + " auto-fixed copies saved. Originals untouched.");
-  trackUsage("batch_autofix", { count: good.length });
+  if (!good.length) { status("Scan first — Auto Enhance works on the good photos."); return; }
+  const where = destHandle ? "enhanced/ in " + destHandle.name
+    : "a ZIP download (tessavue-enhanced.zip, enhanced/ inside)";
+  if (!confirm("✨ Auto Enhance " + good.length + " good photo" + (good.length === 1 ? "" : "s") +
+      "? Each is analysed on its own (exposure, colour, sharpness + recommendations), " +
+      "saving enhanced copies to " + where + ". Originals are never overwritten.")) return;
+  const btn = $("batchBtn"); btn.disabled = true;
+  const entries = []; let done = 0, failed = 0;
+  for (const p of good) {
+    btn.textContent = "✨ Enhancing… " + (++done) + " / " + good.length;
+    status("✨ Auto-enhancing good photos… " + done + " / " + good.length + " — " + p.name);
+    try {
+      const blob = await editedBlob(p, recommendedSettings(p));
+      if (destHandle) await writeToDest("enhanced", safeName(editedName(p.name)), blob);
+      else entries.push({ path: "enhanced/" + safeName(editedName(p.name)), blob });
+    } catch (e) { failed++; }
+  }
+  if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-enhanced.zip");
+  btn.textContent = "✨ Auto Enhance good photos"; btn.disabled = false;
+  status("Done — " + (good.length - failed) + " enhanced copies saved to " + where +
+    (failed ? " · " + failed + " failed" : "") + ". Originals untouched.");
+  trackUsage("batch_auto_enhance_good", { count: good.length - failed });
 });
 
 
