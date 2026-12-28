@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Pro photo editing tools and recommendations, privately in your browser."><title>Photo Sorter — Editor</title><link rel="stylesheet" href="photo-sorter.css"></head><body data-page="editor"><header class="nav"><div class="nav-inner">
+<meta name="description" content="Pro photo editing tools and recommendations, privately in your browser."><title>Photo Sorter — Editor</title><link rel="stylesheet" href="photo-sorter.css"></head><body data-page="editor" class="auth-pending"><header class="nav"><div class="nav-inner">
     <a class="brand" href="index.html" aria-label="Photo Sorter home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Photo Sorter</span></a>
-    <button id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
-    <nav class="nav-links" id="navLinks" aria-label="Pages">
+    <button data-gated id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
+    <nav data-gated class="nav-links" id="navLinks" aria-label="Pages">
       <a class="nav-plain" href="index.html">Home</a>
       <a class="nav-plain" href="sort.html">Sort</a>
       <a class="nav-plain active" href="editor.html">Editor</a>
@@ -25,7 +25,7 @@
         </div></div>
     </nav>
     <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html#login" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
-  </div></header><main><div id="loginPrompt" class="card login-prompt" style="display:none"><h3>Log in to continue</h3><p class="card-sub">Login is shared across Photo Sorter pages. Your photos stay on your computer.</p><a class="btn btn-primary" href="index.html#login">Log in on Home</a></div><div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this computer and no usage data is sent.</div><section class="section"><div class="wrap"><p class="eyebrow reveal">Editor</p><h2 class="section-title reveal">Enhance. Beautifully.</h2>
+  </div></header><main><div id="loginPrompt" class="card login-prompt" style="display:none"><h3>Log in to continue</h3><p class="card-sub">Login is shared across Photo Sorter pages. Your photos stay on your computer.</p><a class="btn btn-primary" href="index.html#login">Log in on Home</a></div><div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this computer and no usage data is sent.</div><section data-gated class="section"><div class="wrap"><p class="eyebrow reveal">Editor</p><h2 class="section-title reveal">Enhance. Beautifully.</h2>
 <div class="picker-grid"><div class="picker card"><span class="step">1</span><label>Photo</label><p class="card-sub">Click a photo on the Sort page, or open one here.</p><button id="openPhotoBtn" class="btn btn-primary" type="button">Open a photo…</button><span class="folder-name" id="photoName">none chosen</span><input id="photoFallback" type="file" accept="image/*" hidden></div>
 <div class="picker card"><span class="step">2</span><label>Destination folder</label><p class="card-sub">Edited copies go to edited/ inside it, or download if none chosen.</p><button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button><span class="folder-name" id="dstName">none chosen</span></div></div>
 <p id="status" role="status"></p></div></section><!-- Editor -->
@@ -89,7 +89,7 @@
   </div>
 </div>
 
-</main><footer class="footer"><div class="wrap footer-inner"><span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+</main><footer data-gated class="footer"><div class="wrap footer-inner"><span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script><script src="auth.js"></script>

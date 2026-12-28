@@ -331,3 +331,19 @@ body[data-page="sort"] .login-prompt,body[data-page="editor"] .login-prompt{marg
 
 .login-anchor{display:block;scroll-margin-top:90px}
 #loginBox{scroll-margin-top:90px}
+
+/* ===== Login gate: nothing but login until logged in ===== */
+/* Gated sections/nav/footer hidden by default (auth-pending in HTML),
+ * revealed only for auth-in / auth-local — no feature flash. */
+body:not(.auth-in):not(.auth-local) [data-gated]{display:none!important}
+.login-gate{display:none}
+body.auth-out .login-gate,body.auth-pending .login-gate{display:block;
+  grid-area:hero;text-align:center;padding:72px 22px 8px;max-width:640px;margin:0 auto}
+.login-gate h1{font-size:clamp(40px,6vw,64px);line-height:1.05;letter-spacing:-.03em;margin:10px 0}
+.login-gate .hero-sub{margin:0 auto}
+.auth-loading{color:var(--muted);font-size:14px;margin-top:18px}
+body.auth-out .page-layout,body.auth-pending .page-layout{grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"hero" "aside";max-width:760px}
+body.auth-out .login-aside,body.auth-pending .login-aside{position:static;max-height:none;
+  overflow:visible;padding:28px 22px 64px;max-width:480px;margin:0 auto;width:100%}
+body.auth-pending .login-aside{visibility:hidden}

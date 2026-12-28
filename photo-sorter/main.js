@@ -34,14 +34,25 @@ function setAuthStatus(user, role, configured) {
   }
   show("loginNavBtn", configured && !user ? "" : "none");
 }
+/* Login gate: gated content is hidden by CSS until body gets
+ * auth-in/auth-local, so features never flash before auth resolves.
+ * Logged out, Home shows only the login page; Sort/Editor redirect. */
+function setGate(state) {
+  document.body.classList.remove("auth-pending","auth-out","auth-in","auth-local");
+  document.body.classList.add(state);
+  const l = $("authLoading"); if (l) l.style.display = state === "auth-pending" ? "" : "none";
+}
 if (window.PSAuth) {
-  PSAuth.onChange((user, role, configured) => {
+  PSAuth.onChange((user, role, configured, ready) => {
     setAuthStatus(user, role, configured);
+    if (configured && !ready) { setGate("auth-pending"); setToolEnabled(false); return; }
     if (!configured) {
+      setGate("auth-local");
       show("localMode","block"); show("loginPrompt","none");
       show("loginBox","none"); show("loggedInBox","none"); show("logoutBtn","none");
       setToolEnabled(true);
     } else if (user) {
+      setGate("auth-in");
       show("localMode","none"); show("loginBox","none"); show("loginPrompt","none");
       /* Stay on this page after login — never auto-open Sort or a folder
        * picker. Home shows an explicit "Go to Sort" choice instead. */
@@ -59,8 +70,13 @@ if (window.PSAuth) {
       /* Logged out: Home shows the login card; Sort/Editor show the
        * login prompt (previously never shown, so the folder buttons
        * were the only thing to click). Tool stays disabled. */
+      setGate("auth-out");
+      /* Direct Sort/Editor visit while logged out -> login page only. */
+      if (["sort","editor"].includes(document.body.dataset.page)) {
+        window.location.replace("index.html#login"); return;
+      }
       show("loginBox","block"); show("loggedInBox","none");
-      show("loginPrompt","block");
+      show("loginPrompt","none");
       show("logoutBtn","none"); document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
       setToolEnabled(false);
     }
