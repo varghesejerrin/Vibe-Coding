@@ -584,3 +584,86 @@ a.bento-card.feature-card:hover{background:#1d1d1f}
 .preview-save:disabled{opacity:.4;cursor:default}
 .preview-save-note{color:#a1a1a6;font-size:13.5px}
 .preview-save-note b{color:#f5f5f7}
+
+/* Big preview: hidden while editing, shown on Done / after Save (Expand secondary) */
+.preview-done{border-radius:980px;padding:10px 28px;font-size:16px;font-weight:700}
+.preview-done:disabled{opacity:.4}
+.preview-expand{color:#f5f5f7;border-color:rgba(255,255,255,.35)}
+.preview-expand:disabled{opacity:.4}
+.editor-head-actions{display:flex;gap:10px;align-items:center}
+.big-preview{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.96);
+  -webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
+  display:flex;flex-direction:column;padding:14px clamp(12px,3vw,36px) 18px;gap:12px}
+.big-preview[hidden]{display:none}
+.big-preview-bar{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.big-preview-name{color:#f5f5f7;font-weight:600;font-size:17px;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big-preview-saved{color:#30d158;font-weight:700;font-size:15px;background:rgba(48,209,88,.16);
+  padding:7px 14px;border-radius:980px;white-space:nowrap}
+.big-compare{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+  background:#000;border-radius:20px;overflow:hidden;line-height:0}
+.big-compare>canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.big-after-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.big-after-wrap canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.big-compare input[type=range]{position:absolute;left:4%;right:4%;bottom:18px;width:92%;z-index:3}
+.big-preview-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+body.big-preview-open{overflow:hidden}
+@media(max-width:720px){.preview-done{padding:10px 22px}.big-preview{padding:10px 10px 14px}}
+
+.flow-steps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:18px 0;padding:0}
+.flow-steps li{display:flex;align-items:center;gap:8px;padding:8px 16px 8px 8px;border-radius:980px;
+  background:rgba(120,120,128,.14);color:var(--muted);font-size:14px;font-weight:600}
+.flow-steps li span{width:26px;height:26px;border-radius:50%;background:rgba(120,120,128,.3);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:inherit}
+.flow-steps li.active{background:rgba(0,113,227,.14);color:var(--blue)}
+.flow-steps li.active span{background:var(--blue);color:#fff}
+.flow-steps li.done{color:#248a3d}.flow-steps li.done span{background:#30d158;color:#fff}
+.unsaved-dot{color:#ff9f0a;font-size:13px;font-weight:700;white-space:nowrap}
+.photo-nav,.big-bar-actions{display:flex;gap:8px;align-items:center}
+.photo-nav .btn,.big-bar-actions .btn-ghost{color:#f5f5f7;border-color:rgba(255,255,255,.35)}
+.photo-nav .btn:disabled,.big-bar-actions .btn:disabled{opacity:.35}
+
+/* ===== Editing: NO split screen =====
+   Photo is one big full-width stage on top; tools live in a horizontal
+   bar + panel BELOW it (Apple Photos style). Split before/after is only
+   the Done / big-preview view. Overrides the old side-by-side grid. */
+#editor.editor-page-panel .editor-box{display:flex;flex-direction:column;
+  max-width:1180px;width:100%}
+.editor-box>.editor-head{order:0}
+.editor-box>.preview-panel{order:1;position:sticky;top:60px;z-index:35;
+  width:100%;margin-top:10px}
+.editor-box>.tool-palette{order:8} /* last in flow + sticky bottom = always-visible drawer bar */
+.editor-box>.editor-hint{order:3}
+.editor-box>#recommendations{order:4}
+.editor-box>details.editor-section,.editor-box>#sliderGroups{order:5;width:100%}
+.editor-box>.actions{order:6}
+.editor-box>.small{order:7}
+/* Big stage: photo centred, as large as the viewport allows */
+.preview-panel .compare{max-height:56dvh}
+.preview-panel .compare>canvas{max-height:56dvh;width:auto;max-width:100%;
+  object-fit:contain;background:#000;margin-inline:auto}
+.preview-toolbar{padding-bottom:8px}
+.preview-save-row{padding-top:10px}
+.preview-save{padding:10px 22px}
+/* Tool bar: one horizontal scrollable row under the photo, sticks to the
+   bottom of the screen like a drawer handle while the panel scrolls */
+.tool-palette{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  position:sticky;bottom:10px;top:auto;z-index:40;gap:8px;padding:10px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tool-palette::-webkit-scrollbar{display:none}
+.tool-palette-btn{flex:0 0 auto;flex-direction:row;align-items:center;gap:8px;
+  padding:11px 16px;border-radius:980px}
+.tool-palette-btn span{display:none}
+.tool-palette-btn strong{font-size:14.5px;white-space:nowrap}
+/* Selected tool panel sits below the photo, full width */
+.editor-section{scroll-margin-top:calc(56dvh + 215px)}
+@media(max-width:1099px){
+  .preview-panel .compare{max-height:46dvh}
+  .preview-panel .compare>canvas{max-height:46dvh}
+  .editor-section{scroll-margin-top:calc(46dvh + 230px)}
+}
+@media(max-width:560px){
+  .tool-palette{bottom:8px;padding:8px}
+  .tool-palette-btn{padding:10px 14px}
+  .preview-panel{border-radius:18px;padding:8px}
+}

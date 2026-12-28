@@ -41,6 +41,11 @@
     </nav>
     <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html#login" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
   </div></header><main><div id="loginPrompt" class="card login-prompt" style="display:none"><h3>Log in to continue</h3><p class="card-sub">Login is shared across Tessavue pages. Your photos stay on your computer.</p><a class="btn btn-primary" href="index.html#login">Log in on Home</a></div><div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this computer and no usage data is sent.</div><section data-gated class="section"><div class="wrap"><p class="eyebrow reveal">Editor</p><h2 class="section-title reveal">Enhance. Beautifully.</h2>
+<ol class="flow-steps" id="flowSteps" aria-label="Editing flow">
+<li data-step="1" class="active"><span>1</span>Choose folder / photo</li>
+<li data-step="2"><span>2</span>Edit</li>
+<li data-step="3"><span>3</span>Done · big preview</li>
+<li data-step="4"><span>4</span>Save to edits/</li></ol>
 <div class="picker-grid"><div class="picker card"><span class="step">1</span><label>Photo</label><p class="card-sub">Click a photo on the Sort page, open one here, or choose one from a folder.</p><div class="picker-actions"><button id="openPhotoBtn" class="btn btn-primary" type="button">Open a photo…</button><button id="chooseFolderBtn" class="btn btn-secondary" type="button">Choose from folder…</button></div><span class="folder-name" id="photoName">none chosen</span><input id="photoFallback" type="file" accept="image/*" hidden><input id="folderFallback" type="file" webkitdirectory multiple accept="image/*" hidden><div id="folderStrip" class="folder-strip" hidden><div class="folder-strip-head"><strong id="folderStripTitle">Folder photos</strong><span id="folderStripCount"></span></div><div class="folder-strip-actions"><button type="button" id="folderSelectAll" class="btn btn-ghost btn-small">Select all</button><button type="button" id="folderSelectNone" class="btn btn-ghost btn-small">Select none</button><span id="folderSelectedCount" class="folder-selected-count">0 selected for batch</span><button type="button" id="applyToSelectedBtn" class="btn btn-primary btn-small" disabled>Apply edit to selected</button></div><p class="small folder-strip-note">Tap a photo to edit it (ring + ✓ = now editing). Tick checkboxes to batch-apply the current edit to many photos. Originals are never overwritten.</p><div id="folderThumbs" class="folder-thumbs" role="listbox" aria-label="Photos in selected folder"></div></div></div>
 <div class="picker card"><span class="step">2</span><label>Destination folder</label><p class="card-sub">Edited copies go to edits/ inside it, or download if none chosen.</p><button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button><span class="folder-name" id="dstName">none chosen</span></div></div>
 <p id="status" role="status"></p></div></section><!-- Editor -->
@@ -48,7 +53,7 @@
   <div class="editor-box">
     <div class="editor-head">
       <h2 id="editorTitle">Edit photo</h2>
-      <button id="closeEditorBtn" class="btn btn-ghost btn-small" type="button">Back to Sort</button>
+      <span class="editor-head-actions"><button id="doneEditBtnTop" class="btn btn-primary btn-small" type="button" disabled>Done</button> <button id="closeEditorBtn" class="btn btn-ghost btn-small" type="button">Back to Sort</button></span>
     </div>
     <nav class="tool-palette" aria-label="All editor tools"><button type="button" class="tool-palette-btn" data-palette-section="presets"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg><strong>Presets</strong><span>One-click looks</span></button><button type="button" class="tool-palette-btn" data-palette-section="basic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/></svg><strong>Basic</strong><span>Exposure & colour</span></button><button type="button" class="tool-palette-btn" data-palette-section="hsl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 109 9M12 3v9l6-6"/></svg><strong>HSL</strong><span>Colour mixer</span></button><button type="button" class="tool-palette-btn" data-palette-section="curve"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20C9 20 10 4 20 4M4 4v16h16"/></svg><strong>Tone Curve</strong><span>Draggable curve</span></button><button type="button" class="tool-palette-btn" data-palette-section="detail"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><strong>Detail</strong><span>Sharpen & denoise</span></button><button type="button" class="tool-palette-btn" data-palette-section="effects"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8v8H8z"/></svg><strong>Effects</strong><span>Vignette, grain, crop</span></button><button type="button" class="tool-palette-btn" data-palette-section="layers"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><strong>Layers</strong><span>Blend & opacity</span></button><button type="button" class="tool-palette-btn" data-palette-section="masks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c6-1 13-8 14-14l-3-1C9 7 6 13 5 19z"/></svg><strong>Masks</strong><span>Brush / gradient / radial</span></button><button type="button" class="tool-palette-btn" data-palette-section="healing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.6-9.5-9C1 8 3 4.5 6.5 4.5c2 0 3.5 1 5.5 3 2-2 3.5-3 5.5-3C21 4.5 23 8 21.5 12 19 16.4 12 21 12 21z"/></svg><strong>Healing</strong><span>Spot heal & bg blur</span></button><button type="button" class="tool-palette-btn" data-palette-section="text"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14M12 5v14M9 19h6"/></svg><strong>Text</strong><span>Overlay text</span></button><button type="button" class="tool-palette-btn" data-palette-section="watermark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 110-18 9 9 0 010 18zM15 9.5a3.5 3.5 0 100 5"/></svg><strong>Watermark</strong><span>©, flip & lens</span></button><button type="button" class="tool-palette-btn" data-palette-section="export"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg><strong>Export</strong><span>Sizes & quality</span></button></nav>
     <p class="editor-hint" id="editorHint">Open a photo above to enable every tool — tap any tool to preview what it does. Nothing is hidden.</p>
@@ -58,7 +63,7 @@
     </details>
     <div class="preview-panel" id="previewPanel" aria-label="Live preview">
       <div class="preview-toolbar">
-        <span class="preview-name" id="previewName">No photo yet</span>
+        <span class="preview-name" id="previewName">No photo yet</span><span class="unsaved-dot" id="unsavedDot" hidden>● Unsaved</span>
         <div class="segmented preview-segmented" role="group" aria-label="Before and after">
           <button type="button" data-preview-mode="before">Before</button>
           <button type="button" data-preview-mode="compare" class="active">Compare</button>
@@ -68,6 +73,9 @@
           <button type="button" data-preview-zoom="fit" class="active">Fit</button>
           <button type="button" data-preview-zoom="100">100%</button>
         </div>
+        <span class="photo-nav"><button type="button" id="prevPhotoBtn" class="btn btn-ghost btn-small" disabled aria-label="Previous photo">‹ Prev</button><button type="button" id="nextPhotoBtn" class="btn btn-ghost btn-small" disabled aria-label="Next photo">Next ›</button></span>
+        <button type="button" id="expandPreviewBtn" class="btn btn-ghost btn-small preview-expand" disabled aria-label="Expand preview full screen">⤢ Expand</button>
+        <button type="button" id="doneEditBtn" class="btn btn-primary preview-done" disabled>Done</button>
       </div>
     <div class="compare" id="compare">
       <canvas id="beforeCanvas"></canvas>
@@ -203,6 +211,26 @@
   </div>
 </div>
 
+
+<div id="bigPreview" class="big-preview" hidden role="dialog" aria-modal="true" aria-label="Large photo preview">
+  <div class="big-preview-bar">
+    <span class="big-preview-name" id="bigPreviewName">Photo</span>
+    <span class="big-preview-saved" id="bigPreviewSaved" hidden>✓ Saved to edits/</span>
+    <span class="big-bar-actions"><button type="button" id="bigPrevBtn" class="btn btn-ghost btn-small" disabled>‹ Prev</button><button type="button" id="bigNextBtn" class="btn btn-primary btn-small" disabled>Next photo ›</button><button type="button" id="bigPreviewClose" class="btn btn-ghost btn-small">Back to editing</button></span>
+  </div>
+  <div class="big-compare" id="bigCompare">
+    <canvas id="bigBeforeCanvas"></canvas>
+    <div class="big-after-wrap" id="bigAfterWrap"><canvas id="bigAfterCanvas"></canvas></div>
+    <span class="tag before">Before</span><span class="tag after">After</span>
+    <input id="bigCompareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison, large preview">
+  </div>
+  <div class="big-preview-actions">
+    <button type="button" id="bigSaveBtn" class="btn btn-primary preview-save">Save</button>
+    <button type="button" id="bigSaveSelectedBtn" class="btn btn-primary preview-save" disabled>Save selected</button>
+    <button type="button" id="bigSaveAllBtn" class="btn btn-primary preview-save" disabled>Save all</button>
+    <span class="preview-save-note">Edited copies go to <b>edits/</b> — originals untouched · Drag slider to compare · Esc to close</span>
+  </div>
+</div>
 </main><footer data-gated class="footer"><div class="wrap footer-inner"><span>Tessavue · by Tesseract Photography · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a> · <a href="about.html">About</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
