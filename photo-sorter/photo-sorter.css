@@ -428,11 +428,23 @@ body.auth-out .login-ribbon,body.auth-pending .login-ribbon{
   to{transform:rotate(1.6deg) translateY(14px)}}
 body.auth-out .login-gate,body.auth-pending .login-gate,
 body.auth-out .login-aside,body.auth-pending .login-aside{position:relative;z-index:1}
+/* Mobile: keep the ribbon inside the viewport (the old -45vw bleed spread it
+ * to 190vw, so slice-cropping showed only a faint centre slice on phones),
+ * and make it unmistakable — brighter, thicker, less blur, dash mostly on. */
 @media(max-width:720px){
-  body.auth-out .login-ribbon,body.auth-pending .login-ribbon{height:860px;inset:-30px -45vw auto}
-  .ribbon-path{opacity:.26}
+  body.auth-out .login-ribbon,body.auth-pending .login-ribbon{
+    height:min(105svh,900px);min-height:720px;inset:-20px 0 auto;
+    -webkit-mask-image:radial-gradient(ellipse 135% 80% at 50% 38%,#000 62%,transparent 100%);
+            mask-image:radial-gradient(ellipse 135% 80% at 50% 38%,#000 62%,transparent 100%)}
+  .ribbon-path{opacity:.52;filter:blur(12px);stroke-dasharray:1650 750}
+  .ribbon-1{stroke-width:118px}
+  .ribbon-2{opacity:.46;stroke-width:88px}
+  .ribbon-3{opacity:.48;stroke-width:58px}
 }
 @media (prefers-reduced-motion:reduce){
   .ribbon-path,.ribbon-sway{animation:none}
   .ribbon-path{stroke-dasharray:none;opacity:.20}
+}
+@media(max-width:720px) and (prefers-reduced-motion:reduce){
+  .ribbon-path{opacity:.40}
 }
