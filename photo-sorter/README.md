@@ -2,6 +2,8 @@
 
 **Your photos. Sorted. Beautifully.**
 
+Release: `v1.0.0-2026-12-28-tessavue` (2026-12-28)
+
 By Tesseract Photography — a KJV Holdings product.
 
 Pass it a folder of pictures. It sorts them into:

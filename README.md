@@ -6,7 +6,7 @@ Projects in this repo:
 |---|---|---|
 | AA Battery Fleet Sim | 3D simulation of AA-powered devices in a building, with per-device battery-life learning | [Live](https://varghesejerrin.github.io/Vibe-Coding/battery-fleet-sim/) · `battery-fleet-sim/` |
 | KJV Client Dashboard | Owner analytics and client ticket/chat/call portal for KJV Holdings agent clients (app is Muse-hosted; this folder holds spec/changelog) | [`kjv-client-dashboard/`](kjv-client-dashboard/README.md) |
-| Tessavue | Photo sorter + pro editor by Tesseract Photography (KJV Holdings): sort good/duplicates/review, edit, auto-enhance — photos never leave your computer | [Live](https://varghesejerrin.github.io/Vibe-Coding/photo-sorter/) · [`photo-sorter/`](photo-sorter/README.md) |
+| Tessavue | Photo sorter + pro editor by Tesseract Photography (KJV Holdings): sort good/duplicates/review, edit, auto-enhance — photos never leave your computer | [Live](https://varghesejerrin.github.io/Vibe-Coding/photo-sorter/) · [`photo-sorter/`](photo-sorter/README.md) · release `v1.0.0-2026-12-28-tessavue` |
 
 ---
 
