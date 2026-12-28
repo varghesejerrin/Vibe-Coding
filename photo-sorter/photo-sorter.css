@@ -667,3 +667,115 @@ body.big-preview-open{overflow:hidden}
   .tool-palette-btn{padding:10px 14px}
   .preview-panel{border-radius:18px;padding:8px}
 }
+
+/* ===== Mobile overlap fixes (390px audit) + first-login tour =====
+   Root causes fixed here: (1) the max-1250 bento rule was declared AFTER
+   the max-860 one, so phones got 2 squeezed columns; (2) no overflow-x
+   guard, ribbon/headlines could push the page sideways; (3) sticky
+   preview + bottom tool palette + save row stacked over tool panels;
+   (4) nav brand+status+burger exceeded 390px. */
+html,body{overflow-x:clip;max-width:100%}
+img,canvas,svg,video{max-width:100%}
+.help-btn{background:none;border:0;cursor:pointer;font:inherit;font-size:13px;
+  color:var(--ink);opacity:.85;padding:6px 2px;white-space:nowrap}
+.help-btn:hover{opacity:1}
+@media(max-width:860px){
+  .bento{grid-template-columns:1fr}.bento-wide{grid-column:auto}
+  .about-bento{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  .wrap{padding:0 16px}
+  .nav-inner{padding:0 14px;gap:10px;min-height:52px}
+  .brand{font-size:15px;letter-spacing:.08em;min-width:0}
+  .brand-logo{width:26px;height:26px}
+  .authbar{gap:8px;margin-left:auto;min-width:0}
+  .authbar #authWho{display:none}
+  .authbar .btn-small{padding:6px 12px}
+  .nav-menu-btn{flex:none;padding:10px 4px;margin-left:2px}
+  .nav-links.mobile-open{padding:12px 18px 20px}
+  .section{padding:64px 0}
+  .section-title{font-size:clamp(30px,9vw,40px);margin-bottom:28px;overflow-wrap:break-word}
+  .hero{padding:56px 16px 48px}
+  .hero h1{font-size:clamp(36px,11vw,48px)}
+  .hero-sub{font-size:18px}
+  .hero-cta{gap:12px}.hero-cta .btn{flex:1 1 150px}
+  .bento-card{padding:24px;min-height:0;border-radius:22px}
+  .card{padding:22px 18px}
+  .login-aside,.login-gate{max-width:100%}
+  body.auth-out .login-gate,body.auth-pending .login-gate{padding:44px 16px 4px}
+  .login-gate h1{font-size:clamp(34px,10.5vw,44px)}
+  body.auth-out .login-aside,body.auth-pending .login-aside{padding:20px 16px 48px}
+  .login-card{margin-bottom:0}
+  .login-logo{width:76px;height:76px}
+  body.auth-out .login-ribbon,body.auth-pending .login-ribbon{
+    inset:0 0 auto;height:min(92svh,760px);min-height:560px}
+  .about-hero{padding:56px 16px 48px}
+  .about-hero h1{font-size:clamp(36px,11vw,48px);overflow-wrap:break-word}
+  .about-tesseract{padding:64px 16px}
+  .about-tesseract h2{font-size:clamp(34px,10vw,44px);overflow-wrap:break-word}
+  .about-tile{min-height:0;padding:24px}
+  .footer-inner{flex-direction:column;gap:8px}
+  .picker .step{top:18px;right:18px}
+  .picker label{padding-right:44px}
+  .actions .btn{flex:1 1 160px}
+  .login-prompt{margin:40px 16px 16px;padding:24px 20px}
+  /* Editor: stage sticks but stays compact; palette is bottom drawer;
+     body padding keeps last panel/footer clear of the palette. */
+  #editor.editor-page-panel .editor-box{padding:18px 14px 96px;border-radius:20px}
+  .editor-head{flex-wrap:wrap}
+  .editor-head h2{font-size:20px;min-width:0}
+  .flow-steps{gap:6px}
+  .flow-steps li{padding:6px 12px 6px 6px;font-size:13px}
+  .preview-panel{top:56px;padding:8px;border-radius:18px}
+  .preview-panel .compare{max-height:34dvh}
+  .preview-panel .compare>canvas{max-height:34dvh}
+  .preview-toolbar{gap:8px;padding-bottom:8px}
+  .preview-name{flex-basis:100%;max-width:100%}
+  .preview-segmented{flex:1 1 auto}
+  .preview-segmented button{flex:1;padding:7px 8px;font-size:13px}
+  .photo-nav .btn,.preview-expand{padding:7px 10px}
+  .preview-save-row{gap:8px;padding-top:10px}
+  .preview-save{flex:1 1 100px;padding:11px 10px;font-size:15px}
+  .preview-save-note{flex-basis:100%}
+  .tool-palette{bottom:8px;margin:10px 0 0}
+  .editor-section{scroll-margin-top:calc(34dvh + 210px)}
+  .section-body>.sliders,.section-body>.preset-row{margin:2px 14px 16px}
+  .sliders{grid-template-columns:1fr}
+  .editor-box .editor-section>summary{padding:15px 16px}
+  .layer-row{margin:8px 12px;padding:10px 12px}
+  .layer-row .layer-name{min-width:0;flex:1 1 100%}
+  .layer-row input[type=range]{flex:1 1 110px;width:auto}
+  .folder-strip{padding:12px}
+  .folder-strip-head{flex-direction:column;gap:2px}
+  .folder-strip-head span{text-align:left}
+  .folder-thumbs{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .grid .card img{height:110px}
+  .big-preview-bar{flex-wrap:wrap;gap:8px}
+  .big-preview-actions .btn{flex:1 1 140px}
+  .dropdown{min-width:min(308px,calc(100vw - 28px))}
+}
+/* First-login guided tour (Apple-style sheet) */
+.tour-overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:flex-end;
+  justify-content:center;padding:16px;background:rgba(0,0,0,.45);
+  -webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px)}
+.tour-overlay[hidden]{display:none}
+.tour-card{background:var(--surface);color:var(--ink);width:min(520px,100%);
+  max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:28px;padding:28px;
+  box-shadow:0 30px 90px rgba(0,0,0,.4);text-align:center}
+.tour-icon{width:64px;height:64px;border-radius:20px;margin:0 auto 16px;display:flex;
+  align-items:center;justify-content:center;background:rgba(0,113,227,.14);color:var(--blue);font-size:30px}
+.tour-card h2{font-size:28px;letter-spacing:-.02em;margin:0 0 10px;overflow-wrap:break-word}
+.tour-card p{color:var(--muted);font-size:17px;line-height:1.55;margin:0 auto;max-width:420px}
+.tour-dots{display:flex;gap:8px;justify-content:center;margin:24px 0 20px}
+.tour-dots span{width:8px;height:8px;border-radius:50%;background:rgba(120,120,128,.4)}
+.tour-dots span.active{background:var(--blue);width:24px;border-radius:980px}
+.tour-actions{display:flex;gap:10px;align-items:center}
+.tour-actions .btn{flex:1;padding:13px 10px}
+.tour-skip{background:none;border:0;cursor:pointer;font:inherit;color:var(--muted);
+  padding:10px 4px;margin-top:8px}
+body.tour-open{overflow:hidden}
+@media(min-width:761px){.tour-overlay{align-items:center}}
+@media(max-width:760px){.tour-card{padding:24px 20px;border-radius:24px}
+  .tour-card h2{font-size:25px}.tour-card p{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.tour-card{transition:none}}
