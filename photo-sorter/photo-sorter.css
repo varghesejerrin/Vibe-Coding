@@ -622,3 +622,48 @@ body.big-preview-open{overflow:hidden}
 .photo-nav,.big-bar-actions{display:flex;gap:8px;align-items:center}
 .photo-nav .btn,.big-bar-actions .btn-ghost{color:#f5f5f7;border-color:rgba(255,255,255,.35)}
 .photo-nav .btn:disabled,.big-bar-actions .btn:disabled{opacity:.35}
+
+/* ===== Editing: NO split screen =====
+   Photo is one big full-width stage on top; tools live in a horizontal
+   bar + panel BELOW it (Apple Photos style). Split before/after is only
+   the Done / big-preview view. Overrides the old side-by-side grid. */
+#editor.editor-page-panel .editor-box{display:flex;flex-direction:column;
+  max-width:1180px;width:100%}
+.editor-box>.editor-head{order:0}
+.editor-box>.preview-panel{order:1;position:sticky;top:60px;z-index:35;
+  width:100%;margin-top:10px}
+.editor-box>.tool-palette{order:8} /* last in flow + sticky bottom = always-visible drawer bar */
+.editor-box>.editor-hint{order:3}
+.editor-box>#recommendations{order:4}
+.editor-box>details.editor-section,.editor-box>#sliderGroups{order:5;width:100%}
+.editor-box>.actions{order:6}
+.editor-box>.small{order:7}
+/* Big stage: photo centred, as large as the viewport allows */
+.preview-panel .compare{max-height:56dvh}
+.preview-panel .compare>canvas{max-height:56dvh;width:auto;max-width:100%;
+  object-fit:contain;background:#000;margin-inline:auto}
+.preview-toolbar{padding-bottom:8px}
+.preview-save-row{padding-top:10px}
+.preview-save{padding:10px 22px}
+/* Tool bar: one horizontal scrollable row under the photo, sticks to the
+   bottom of the screen like a drawer handle while the panel scrolls */
+.tool-palette{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  position:sticky;bottom:10px;top:auto;z-index:40;gap:8px;padding:10px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tool-palette::-webkit-scrollbar{display:none}
+.tool-palette-btn{flex:0 0 auto;flex-direction:row;align-items:center;gap:8px;
+  padding:11px 16px;border-radius:980px}
+.tool-palette-btn span{display:none}
+.tool-palette-btn strong{font-size:14.5px;white-space:nowrap}
+/* Selected tool panel sits below the photo, full width */
+.editor-section{scroll-margin-top:calc(56dvh + 215px)}
+@media(max-width:1099px){
+  .preview-panel .compare{max-height:46dvh}
+  .preview-panel .compare>canvas{max-height:46dvh}
+  .editor-section{scroll-margin-top:calc(46dvh + 230px)}
+}
+@media(max-width:560px){
+  .tool-palette{bottom:8px;padding:8px}
+  .tool-palette-btn{padding:10px 14px}
+  .preview-panel{border-radius:18px;padding:8px}
+}
