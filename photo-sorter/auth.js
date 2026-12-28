@@ -1,4 +1,4 @@
-/* Photo Sorter — Firebase auth + usage tracking (shared by index.html/admin.html)
+/* Tessavue — Firebase auth + usage tracking (shared by index.html/admin.html)
  *
  * Uses official Firebase 10.x compat SDKs from gstatic (loaded by the pages).
  * If firebase-config.js still has placeholders, everything degrades to

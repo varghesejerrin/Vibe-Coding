@@ -459,8 +459,8 @@ on("sortBtn", "onclick", async () => {
     status("Building ZIP…");
     const entries = [];
     for (const p of photos) entries.push({ path: p.category + "/" + safeName(p.name), blob: p.file });
-    downloadBlob(await makeZip(entries), "photo-sorter-sorted.zip");
-    status("Downloaded photo-sorter-sorted.zip with good/ duplicates/ review/ inside.");
+    downloadBlob(await makeZip(entries), "tessavue-sorted.zip");
+    status("Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside.");
     trackUsage("zip_download", { total: photos.length });
   }
 });

@@ -1,4 +1,4 @@
-/* Photo Sorter — Firebase configuration
+/* Tessavue — Firebase configuration
  *
  * Project: photo-sorter-kjv (created 2026-12-28, free Spark plan).
  * Email/Password auth enabled; Firestore in us-east1.

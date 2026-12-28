@@ -1,4 +1,8 @@
-# Photo Sorter
+# Tessavue
+
+**Your photos. Sorted. Beautifully.**
+
+By Tesseract Photography — a KJV Holdings product.
 
 Pass it a folder of pictures. It sorts them into:
 
@@ -172,3 +176,31 @@ Remaining steps for the owner (console/account level, cannot be done in code):
 2. **2FA** on the Google account that owns Firebase and on GitHub.
 3. Consider requiring **email verification for all users** before use, and
    review Firebase Auth quotas / Firestore usage alerts as users grow.
+
+## Logo
+
+**Tessavue — Elegant Enso T** (picked by Jerrin, 2026-12-28): hairline enso
+ring, fine indigo T, vermillion seal dot in the ring gap. Tagline
+"Your photos. Sorted. Beautifully." By Tesseract Photography, a KJV
+Holdings product.
+
+- `assets/logo.svg` — Elegant Enso T icon (nav, login gate, hero, About)
+- `assets/favicon.svg` — optical small variant (thicker strokes for 16px)
+- `assets/logo-primary.svg` — lockup, dark text (light backgrounds)
+- `assets/logo-dark.svg` — lockup, light text (dark backgrounds)
+- Source options kept in `assets/logo-elegant/`, `assets/logo-options/`,
+  `assets/logo-options-japanese/`, `assets/logo-options-japanese-font/`,
+  `assets/logo-final-wix/`.
+- PNG sizes are binary and not pushed through the GitHub connector;
+  regenerate from `assets/logo.svg` as needed.
+
+### Japanese font
+
+Wordmark/brand uses a Japanese mincho font stack:
+`'Shippori Mincho','Zen Old Mincho','Noto Serif JP',Georgia,serif`.
+Self-hosting a subset WOFF2 is not feasible through the GitHub connector
+(binary files cannot be pushed, and CSP is `font-src 'self'`), so no webfont
+is loaded and no visitor IP is sent to a font CDN — devices with a Japanese
+serif installed render mincho, others fall back to Georgia/serif. To
+self-host later: add subset WOFF2 under `assets/fonts/` via a normal git
+push and an `@font-face` rule (fonts are SIL OFL, embedding allowed).

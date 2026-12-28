@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Photo Sorter Dashboard (local only)
+Tessavue Dashboard (local only)
 
 Scan a folder of pictures, group exact + near duplicates, score quality
 (sharpness / exposure / resolution), then copy into good/ duplicates/ review/.
@@ -186,14 +186,14 @@ def sort_photos(folder: Path, recursive: bool = False, move: bool = False, dry_r
 
 # ---------- dashboard ----------
 
-PAGE = """<!doctype html><html><head><meta charset=utf-8><title>Photo Sorter</title>
+PAGE = """<!doctype html><html><head><meta charset=utf-8><title>Tessavue</title>
 <style>body{font-family:-apple-system,system-ui,sans-serif;margin:24px;background:#111;color:#eee}
 input{width:60%;padding:10px;border-radius:8px;border:1px solid #444;background:#222;color:#eee}
 button{padding:10px 18px;border-radius:8px;border:0;background:#2f7cf6;color:#fff;cursor:pointer;margin-left:8px}
 button:disabled{background:#444}.grid{display:flex;flex-wrap:wrap;gap:12px}
 .card{width:170px;background:#1c1c1c;border-radius:10px;padding:8px}.card img{width:100%;height:120px;object-fit:cover;border-radius:6px}
 .small{font-size:12px;color:#aaa;word-break:break-all}h2{margin-top:28px}</style></head><body>
-<h1>📷 Photo Sorter</h1>
+<h1>📷 Tessavue</h1>
 <p class=small>Local only. Originals are never deleted. Sort copies into good/ duplicates/ review/.</p>
 <input id=folder placeholder="/Users/you/Pictures/trip">
 <button onclick=scan()>Scan (preview)</button>
@@ -263,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Photo Sorter Dashboard (local)")
+    ap = argparse.ArgumentParser(description="Tessavue Dashboard (local)")
     ap.add_argument("--folder", help="folder of pictures (CLI mode)")
     ap.add_argument("--sort", action="store_true", help="copy into good/ duplicates/ review/ (default: preview only)")
     ap.add_argument("--move", action="store_true", help="move instead of copy (with --sort)")
@@ -285,7 +285,7 @@ def main():
         return
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print(f"Photo Sorter dashboard: http://127.0.0.1:{args.port}  (Ctrl+C to stop)")
+    print(f"Tessavue dashboard: http://127.0.0.1:{args.port}  (Ctrl+C to stop)")
     server.serve_forever()
 
 

@@ -5,14 +5,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Photo Sorter finds duplicates and blurry shots, keeps the best copy, and helps you enhance every keeper — privately, in your browser.">
-<title>Photo Sorter — Your photos. Sorted. Beautifully.</title>
-<link rel="stylesheet" href="photo-sorter.css">
+<meta name="description" content="Tessavue finds duplicates and blurry shots, keeps the best copy, and helps you enhance every keeper — privately, in your browser.">
+<title>Tessavue — Your photos. Sorted. Beautifully.</title>
+<link rel="stylesheet" href="photo-sorter.css"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/logo.svg">
 </head>
 <body data-page="home" class="auth-pending">
 
 <header class="nav"><div class="nav-inner">
-    <a class="brand" href="index.html" aria-label="Photo Sorter home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Photo Sorter</span></a>
+    <a class="brand" href="index.html" aria-label="Tessavue home"><img class="brand-logo" src="assets/logo.svg" alt="" width="28" height="28"><span>Tessavue</span></a>
     <button data-gated id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
     <nav data-gated class="nav-links" id="navLinks" aria-label="Pages">
       <a class="nav-plain active" href="index.html">Home</a>
@@ -85,7 +85,8 @@
 
   <!-- Hero -->
   <section data-gated class="hero area-hero">
-    <p class="eyebrow reveal">Photo Sorter</p>
+    <img class="hero-logo reveal" src="assets/logo.svg" alt="Tessavue logo" width="72" height="72">
+    <p class="eyebrow reveal">Tessavue</p>
     <h1 class="reveal">Your photos.<br>Sorted.<br><span class="gradient-text">Beautifully.</span></h1>
     <p class="hero-sub reveal">Duplicates out. Keepers in. Every shot graded, enhanced,
     and ready — without a single photo leaving your computer.</p>
@@ -122,9 +123,11 @@
 
   <!-- Login gate: only thing shown until logged in -->
   <section class="login-gate" aria-label="Welcome">
-    <p class="eyebrow">Photo Sorter</p>
+    <img class="login-logo" src="assets/logo.svg" alt="Tessavue logo" width="84" height="84">
+    <p class="eyebrow">Tessavue</p>
     <h1>Your photos.<br>Sorted.<br><span class="gradient-text">Beautifully.</span></h1>
     <p class="hero-sub">Log in to continue. Your photos never leave your computer.</p>
+    <p class="eyebrow">by Tesseract Photography</p>
     <p id="authLoading" class="auth-loading" role="status">Checking login…</p>
   </section>
 
@@ -139,7 +142,7 @@
           <button id="adminTabBtn" class="login-tab" type="button" role="tab" aria-selected="false" aria-controls="adminLoginPanel">Admin</button>
         </div>
         <div id="userLoginPanel" role="tabpanel">
-          <h3>Log in to use Photo Sorter</h3>
+          <h3>Log in to use Tessavue</h3>
           <p class="card-sub">Your photos stay on your computer. Login only enables the tool and anonymous usage counts.</p>
           <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
           <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
@@ -180,7 +183,7 @@
   <!-- Features bento -->
   <section data-gated class="section section-dark area-features" id="features">
     <div class="wrap">
-      <p class="eyebrow eyebrow-light reveal">Why Photo Sorter</p>
+      <p class="eyebrow eyebrow-light reveal">Why Tessavue</p>
       <h2 class="section-title reveal">A cleaner library.<br>With almost no effort.</h2>
       <div class="bento">
         <article class="bento-card bento-wide reveal" id="feature-duplicates">
@@ -243,7 +246,7 @@
 
 <footer data-gated class="footer">
   <div class="wrap footer-inner">
-    <span>Photo Sorter · A KJV Holdings tool</span>
+    <span>Tessavue · by Tesseract Photography · A KJV Holdings tool</span>
     <span><a href="sort.html">Sort</a> · <a href="editor.html">Editor</a> · <a href="about.html">About</a></span>
   </div>
 </footer>

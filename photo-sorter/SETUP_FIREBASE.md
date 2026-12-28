@@ -1,4 +1,4 @@
-# Photo Sorter — Firebase setup (login + admin usage monitoring)
+# Tessavue — Firebase setup (login + admin usage monitoring)
 
 Free **Spark plan** is enough — no credit card needed.
 
