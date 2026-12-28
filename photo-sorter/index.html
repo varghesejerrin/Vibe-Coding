@@ -5,63 +5,210 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Photo Sorter</title>
+<meta name="description" content="Photo Sorter finds duplicates and blurry shots, keeps the best copy, and helps you enhance every keeper — privately, in your browser.">
+<title>Photo Sorter — Your photos. Sorted. Beautifully.</title>
 <link rel="stylesheet" href="photo-sorter.css">
 </head>
 <body>
-<main>
-  <h1>📷 Photo Sorter</h1>
-  <p class="sub">Pick a folder of pictures. It finds duplicates and blurry/dark shots, keeps the best copy,
-  and copies everything sorted into <b>good/</b>, <b>duplicates/</b> and <b>review/</b> in your destination folder.
-  Click any photo to enhance it. Originals are never deleted or overwritten.</p>
-  <div class="authbar"><span id="authWho">Checking login…</span>
-    <span><a href="admin.html" id="adminLink" style="display:none">Admin dashboard</a>
-    <button id="logoutBtn" class="secondary" type="button" style="display:none;padding:7px 14px">Log out</button></span></div>
-  <div class="warn" id="localMode">Firebase not connected yet — local mode. The tool works on this
-  computer, login is disabled, and no usage data is sent anywhere. See SETUP_FIREBASE.md to connect.</div>
-  <div id="loginBox">
-    <h2 style="margin-top:0;text-transform:none">Log in to use Photo Sorter</h2>
-    <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
-    <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
-    <div class="actions">
-      <button id="loginBtn" type="button">Log in</button>
-      <button id="signupBtn" class="secondary" type="button">Sign up</button>
-      <button id="resetBtn" class="secondary" type="button">Forgot password</button>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="Photo Sorter home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Photo Sorter</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#workspace">Workspace</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+    <div class="authbar">
+      <span id="authWho">Checking login…</span>
+      <a href="admin.html" id="adminLink" style="display:none">Admin</a>
+      <button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button>
     </div>
-    <p id="authMsg"></p>
   </div>
-  <div class="privacy">🔒 Private by design: photos never leave your computer. All scanning, sorting and editing happens in this browser tab — nothing is uploaded. Only anonymous feature-usage counts (no photo names) are recorded when logged in.</div>
-  <div class="warn" id="fsWarn">Your browser doesn't support direct folder access (Chrome or Edge recommended).
-  You can still pick a source folder below, scan, edit, and download the sorted result as a ZIP file.</div>
+</header>
 
-  <div class="picker">
-    <label for="srcBtn">1. Source folder — where your pictures are</label>
-    <button id="srcBtn" type="button">Choose source folder…</button>
-    <span class="folder-name" id="srcName">none chosen</span>
-    <input id="srcFallback" type="file" webkitdirectory multiple accept="image/*" hidden>
-    <div class="hint">JPG, PNG, WebP, GIF, BMP. HEIC can't be read by browsers yet — convert to JPG first.</div>
-  </div>
+<main id="top">
 
-  <div class="picker">
-    <label for="dstBtn">2. Destination folder — where sorted copies go</label>
-    <button id="dstBtn" type="button">Choose destination folder…</button>
-    <span class="folder-name" id="dstName">none chosen</span>
-    <div class="hint">Creates <b>good/</b>, <b>duplicates/</b>, <b>review/</b> (and <b>edited/</b> for enhanced copies) inside it.
-    Existing files are never overwritten — a number is added instead.</div>
-  </div>
+  <!-- Hero -->
+  <section class="hero">
+    <p class="eyebrow reveal">Photo Sorter</p>
+    <h1 class="reveal">Your photos.<br>Sorted. <span class="gradient-text">Beautifully.</span></h1>
+    <p class="hero-sub reveal">Duplicates out. Keepers in. Every shot graded, enhanced,
+    and ready — without a single photo leaving your computer.</p>
+    <div class="hero-cta reveal">
+      <a class="btn btn-primary btn-large" href="#workspace">Start sorting</a>
+      <a class="btn-link" href="#features">See how it works <span aria-hidden="true">›</span></a>
+    </div>
 
-  <div class="actions">
-    <button id="scanBtn" type="button" disabled>Scan (preview)</button>
-    <button id="sortBtn" type="button" disabled>Sort — copy into destination</button>
-    <button id="batchBtn" class="secondary" type="button" disabled>✨ Auto-fix all good photos (recommendations)</button>
-  </div>
-  <p id="status"></p>
-  <div id="out"></div>
+    <div class="hero-visual reveal" aria-hidden="true">
+      <div class="tile tile-main">
+        <span class="chip chip-good">Good · Grade A</span>
+        <span class="tile-caption">The keeper. Sharp, bright, highest resolution.</span>
+      </div>
+      <div class="tile tile-dup">
+        <span class="chip">Duplicates</span>
+        <span class="tile-caption">Exact + near copies, set aside.</span>
+      </div>
+      <div class="tile tile-review">
+        <span class="chip">Review</span>
+        <span class="tile-caption">Blurry or dark — your call.</span>
+      </div>
+      <div class="tile tile-edit">
+        <span class="chip chip-blue">Pro enhance</span>
+        <span class="tile-caption">Recommendations with one-click fixes.</span>
+      </div>
+    </div>
+
+    <div class="stat-strip reveal">
+      <div><strong>3</strong><span>folders: good, duplicates, review</span></div>
+      <div><strong>0</strong><span>photos uploaded, ever</span></div>
+      <div><strong>100</strong><span>point quality score per photo</span></div>
+    </div>
+  </section>
+
+  <!-- Features bento -->
+  <section class="section section-dark" id="features">
+    <div class="wrap">
+      <p class="eyebrow eyebrow-light reveal">Why Photo Sorter</p>
+      <h2 class="section-title reveal">A cleaner library.<br>With almost no effort.</h2>
+      <div class="bento">
+        <article class="bento-card bento-wide reveal">
+          <div class="bento-icon icon-blue"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5" fill="currentColor"/><rect x="13" y="3" width="8" height="8" rx="2.5" fill="currentColor" opacity=".45"/><rect x="3" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity=".2"/></svg></div>
+          <h3>Smart duplicate detection</h3>
+          <p>Exact copies and near-duplicates — resized, recompressed, re-saved — are grouped automatically. The sharpest, highest-resolution copy is kept as the good one.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-green"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-8M22 19H2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+          <h3>Graded A to E</h3>
+          <p>Sharpness, exposure, and resolution combine into a clear score for every photo.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-purple"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" fill="currentColor"/><circle cx="19" cy="18" r="2" fill="currentColor" opacity=".5"/></svg></div>
+          <h3>Recommendations</h3>
+          <p>“Highlights clipped — reduce highlights.” Plain-English fixes, applied in one click.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-orange"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h4M12 16h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="8" r="2.4" fill="currentColor"/><circle cx="10" cy="16" r="2.4" fill="currentColor"/></svg></div>
+          <h3>Pro editing tools</h3>
+          <p>Highlights, shadows, clarity, dehaze, HSL mixer, tone curve, split toning, presets — like a mini Lightroom.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-teal"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" fill="currentColor" opacity=".25"/><path d="M9 12l2 2 4-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Private by design</h3>
+          <p>Scanning and editing happen in this tab. Originals are never deleted or overwritten.</p>
+        </article>
+        <article class="bento-card bento-wide reveal">
+          <div class="bento-icon icon-pink"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" fill="currentColor"/></svg></div>
+          <h3>Batch auto-fix</h3>
+          <p>Apply each good photo’s recommendations to the whole set at once. Enhanced copies land in <b>edited/</b> — originals untouched.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Workspace -->
+  <section class="section section-workspace" id="workspace">
+    <div class="wrap">
+      <p class="eyebrow reveal">Workspace</p>
+      <h2 class="section-title reveal">Pick a folder.<br>We’ll take it from there.</h2>
+
+      <div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this
+      computer, login is disabled, and no usage data is sent anywhere. See SETUP_FIREBASE.md to connect.</div>
+
+      <div id="loginBox" class="card login-card reveal">
+        <div class="login-tabs" role="tablist" aria-label="Login type">
+          <button id="userTabBtn" class="login-tab active" type="button" role="tab" aria-selected="true" aria-controls="userLoginPanel">User</button>
+          <button id="adminTabBtn" class="login-tab" type="button" role="tab" aria-selected="false" aria-controls="adminLoginPanel">Admin</button>
+        </div>
+        <div id="userLoginPanel" role="tabpanel">
+          <h3>Log in to use Photo Sorter</h3>
+          <p class="card-sub">Your photos stay on your computer. Login only enables the tool and anonymous usage counts.</p>
+          <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+          <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
+          <div class="actions">
+            <button id="loginBtn" class="btn btn-primary" type="button">Log in</button>
+            <button id="signupBtn" class="btn btn-secondary" type="button">Sign up</button>
+            <button id="resetBtn" class="btn btn-ghost" type="button">Forgot password</button>
+          </div>
+        </div>
+        <div id="adminLoginPanel" role="tabpanel" style="display:none">
+          <h3>Admin log in</h3>
+          <p class="card-sub">For the site owner only. Admin access requires a verified admin email — access is verified after login and enforced by security rules, not by this tab.</p>
+          <input id="adminEmail" type="email" placeholder="Admin email" autocomplete="email">
+          <input id="adminPassword" type="password" placeholder="Password" autocomplete="current-password">
+          <div class="actions">
+            <button id="adminLoginBtn" class="btn btn-dark" type="button">Log in as Admin</button>
+            <button id="adminResetBtn" class="btn btn-ghost" type="button">Forgot password</button>
+          </div>
+        </div>
+        <p id="authMsg" role="status"></p>
+      </div>
+
+      <div class="warn card-note" id="fsWarn">Your browser doesn't support direct folder access (Chrome or Edge recommended).
+      You can still pick a source folder below, scan, edit, and download the sorted result as a ZIP file.</div>
+
+      <div class="picker-grid">
+        <div class="picker card reveal">
+          <span class="step">1</span>
+          <label for="srcBtn">Source folder</label>
+          <p class="card-sub">Where your pictures are.</p>
+          <button id="srcBtn" class="btn btn-primary" type="button">Choose source folder…</button>
+          <span class="folder-name" id="srcName">none chosen</span>
+          <input id="srcFallback" type="file" webkitdirectory multiple accept="image/*" hidden>
+          <div class="hint">JPG, PNG, WebP, GIF, BMP. HEIC can't be read by browsers yet — convert to JPG first.</div>
+        </div>
+
+        <div class="picker card reveal">
+          <span class="step">2</span>
+          <label for="dstBtn">Destination folder</label>
+          <p class="card-sub">Where sorted copies go.</p>
+          <button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button>
+          <span class="folder-name" id="dstName">none chosen</span>
+          <div class="hint">Creates <b>good/</b>, <b>duplicates/</b>, <b>review/</b> (and <b>edited/</b> for enhanced copies) inside it.
+          Existing files are never overwritten — a number is added instead.</div>
+        </div>
+      </div>
+
+      <div class="actions actions-main reveal">
+        <button id="scanBtn" class="btn btn-primary btn-large" type="button" disabled>Scan (preview)</button>
+        <button id="sortBtn" class="btn btn-dark btn-large" type="button" disabled>Sort — copy into destination</button>
+        <button id="batchBtn" class="btn btn-secondary btn-large" type="button" disabled>Auto-fix all good photos</button>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="out"></div>
+    </div>
+  </section>
+
+  <!-- Privacy -->
+  <section class="section section-dark" id="privacy">
+    <div class="wrap wrap-narrow center">
+      <div class="bento-icon icon-teal center-icon reveal"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3" fill="currentColor"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="2.2"/></svg></div>
+      <h2 class="section-title reveal">Your photos never<br>leave your computer.</h2>
+      <p class="privacy reveal">All scanning, sorting, and editing happens in this browser tab — nothing is uploaded.
+      Only anonymous feature-usage counts (no photo names) are recorded when logged in.
+      Originals are never deleted or overwritten.</p>
+      <a class="btn btn-primary btn-large reveal" href="#workspace">Try it now</a>
+    </div>
+  </section>
 </main>
 
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <span>Photo Sorter · A KJV Holdings tool</span>
+    <span><a href="#features">Features</a> · <a href="#workspace">Workspace</a> · <a href="admin.html">Admin</a></span>
+  </div>
+</footer>
+
+<!-- Editor -->
 <div id="editor" role="dialog" aria-label="Photo editor">
   <div class="editor-box">
-    <h2 id="editorTitle" style="margin-top:0;text-transform:none">Edit photo</h2>
+    <div class="editor-head">
+      <h2 id="editorTitle">Edit photo</h2>
+      <button id="closeEditorBtn" class="btn btn-ghost btn-small" type="button">Done</button>
+    </div>
     <div id="recommendations"></div>
     <div class="preset-row" id="presetRow" aria-label="Presets"></div>
     <div class="compare" id="compare">
@@ -73,7 +220,7 @@
     </div>
     <div id="sliderGroups"></div>
     <details open><summary>Tone curve (drag the points)</summary>
-      <div class="preset-row">
+      <div class="preset-row segmented">
         <button type="button" data-curve="linear">Linear</button>
         <button type="button" data-curve="medium">Medium contrast</button>
         <button type="button" data-curve="strong">Strong contrast</button>
@@ -94,15 +241,14 @@
             <option value="warm-film">Warm Film</option><option value="cool-mood">Cool Mood</option>
             <option value="sepia">Sepia</option>
           </select></label>
-        <label><input type="checkbox" id="thirdsToggle"> Rule-of-thirds overlay</label>
+        <label class="toggle-label"><input type="checkbox" id="thirdsToggle"><span class="toggle" aria-hidden="true"></span> Rule-of-thirds overlay</label>
       </div>
     </details>
     <div class="actions">
-      <button id="autoBtn" type="button">✨ Auto Enhance</button>
-      <button id="applyRecsBtn" type="button">Apply all recommendations</button>
-      <button id="resetBtn" class="secondary" type="button">Reset</button>
-      <button id="saveEditBtn" type="button">Save edited copy</button>
-      <button id="closeEditorBtn" class="secondary" type="button">Close</button>
+      <button id="autoBtn" class="btn btn-primary" type="button">Auto Enhance</button>
+      <button id="applyRecsBtn" class="btn btn-secondary" type="button">Apply all recommendations</button>
+      <button id="editorResetBtn" class="btn btn-ghost" type="button">Reset</button>
+      <button id="saveEditBtn" class="btn btn-primary" type="button">Save edited copy</button>
     </div>
     <p class="small">Non-destructive: saving writes a new JPG into <b>edited/</b> in your destination folder
     (or downloads it if no destination is chosen). The original is untouched.
@@ -119,5 +265,6 @@
 <script src="firebase-config.js"></script>
 <script src="auth.js"></script>
 <script src="main.js"></script>
+<script src="design.js"></script>
 </body>
 </html>

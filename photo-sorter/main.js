@@ -51,6 +51,23 @@ if (window.PSAuth) {
     PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
   };
   $("logoutBtn").onclick = () => PSAuth.signOut();
+  /* Admin tab: login only, no sign-up. Tab is UI only — admin role is
+   * verified here after login and enforced server-side by Firestore rules. */
+  $("adminLoginBtn").onclick = () => {
+    $("authMsg").textContent = "Verifying admin access…";
+    PSAuth.signIn($("adminEmail").value.trim(), $("adminPassword").value)
+      .then(() => {
+        if (PSAuth.isAdmin) { window.location.href = "admin.html"; }
+        else { $("loginBox").style.display = "block";
+          $("authMsg").textContent = "Access denied — this account is not an admin. " +
+          "Admin needs a verified admin email. You are signed in as a normal user."; }
+      }).catch(authErr);
+  };
+  $("adminResetBtn").onclick = () => {
+    const em = $("adminEmail").value.trim();
+    if (!em) { $("authMsg").textContent = "Enter your admin email first."; return; }
+    PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
+  };
 }
 
 /* ---------- folder picking ---------- */
@@ -774,7 +791,7 @@ window.addEventListener("pointerup", () => dragPoint = -1);
 
 $("autoBtn").onclick = () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); };
 $("applyRecsBtn").onclick = () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); };
-$("resetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
+$("editorResetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
 $("closeEditorBtn").onclick = () => $("editor").classList.remove("open");
 
 function editedName(name) {

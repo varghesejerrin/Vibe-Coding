@@ -34,19 +34,19 @@ function barChart(canvas, entries, color) {
   const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
   if (!entries.length) {
-    ctx.fillStyle = "#888"; ctx.font = "14px sans-serif";
+    ctx.fillStyle = "#6e6e73"; ctx.font = "14px sans-serif";
     ctx.fillText("No data yet", 16, 30); return;
   }
   const max = Math.max(...entries.map(e => e[1]));
   const rowH = Math.min(34, (H - 20) / entries.length);
-  ctx.font = "13px sans-serif";
+  ctx.font = "13px -apple-system, sans-serif";
   entries.forEach(([label, value], i) => {
     const y = 14 + i * rowH;
-    ctx.fillStyle = "#ccc"; ctx.fillText(label, 10, y + rowH / 2 + 4);
+    ctx.fillStyle = "#1d1d1f"; ctx.fillText(label, 10, y + rowH / 2 + 4);
     const barX = 190, barW = Math.max(2, (W - barX - 60) * value / max);
     ctx.fillStyle = color;
-    ctx.fillRect(barX, y + 3, barW, rowH - 8);
-    ctx.fillStyle = "#eee"; ctx.fillText(String(value), barX + barW + 8, y + rowH / 2 + 4);
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(barX, y + 3, barW, rowH - 8, 6); else ctx.rect(barX, y + 3, barW, rowH - 8); ctx.fill();
+    ctx.fillStyle = "#6e6e73"; ctx.fillText(String(value), barX + barW + 8, y + rowH / 2 + 4);
   });
 }
 function rank(map, limit) {
@@ -96,9 +96,9 @@ async function loadDashboard() {
       if (e.type === "preset_applied" && e.metadata && e.metadata.preset)
         presets[e.metadata.preset] = (presets[e.metadata.preset] || 0) + 1;
     });
-    barChart($("featureChart"), rank(feature), "#2f7cf6");
-    barChart($("toolChart"), rank(tools), "#7c5cf6");
-    barChart($("presetChart"), rank(presets), "#2fb66a");
+    barChart($("featureChart"), rank(feature), "#0071e3");
+    barChart($("toolChart"), rank(tools), "#af52de");
+    barChart($("presetChart"), rank(presets), "#30d158");
 
     // daily active users, 14 days
     const daily = [];
@@ -109,7 +109,7 @@ async function loadDashboard() {
         e._date.toISOString().slice(0, 10) === key).map(e => e.uid));
       daily.push([key.slice(5), uids.size]);
     }
-    barChart($("dailyChart"), daily, "#f6a22f");
+    barChart($("dailyChart"), daily, "#ff9f0a");
 
     // per-user summary
     const byUser = {};
