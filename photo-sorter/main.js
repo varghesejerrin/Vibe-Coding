@@ -39,10 +39,15 @@ if (window.PSAuth) {
     setAuthStatus(user, role, configured);
     if (!configured) {
       show("localMode","block"); show("loginPrompt","none");
-      show("loginBox","none"); show("logoutBtn","none");
+      show("loginBox","none"); show("loggedInBox","none"); show("logoutBtn","none");
       setToolEnabled(true);
     } else if (user) {
       show("localMode","none"); show("loginBox","none"); show("loginPrompt","none");
+      /* Stay on this page after login — never auto-open Sort or a folder
+       * picker. Home shows an explicit "Go to Sort" choice instead. */
+      show("loggedInBox","block");
+      if ($("loggedInMsg")) $("loggedInMsg").textContent =
+        "Logged in as " + user.email + ". Choose where to go next — nothing opens automatically.";
       $("logoutBtn") && ($("logoutBtn").style.display = "");
       /* Admin link is created only for verified admin — hidden from all other users. */
       document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
@@ -51,7 +56,12 @@ if (window.PSAuth) {
         const bar = document.querySelector(".authbar"); if (bar) bar.insertBefore(a, $("logoutBtn")); }
       setToolEnabled(true);
     } else {
-      show("loginBox","block"); show("logoutBtn","none"); document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
+      /* Logged out: Home shows the login card; Sort/Editor show the
+       * login prompt (previously never shown, so the folder buttons
+       * were the only thing to click). Tool stays disabled. */
+      show("loginBox","block"); show("loggedInBox","none");
+      show("loginPrompt","block");
+      show("logoutBtn","none"); document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
       setToolEnabled(false);
     }
   });
