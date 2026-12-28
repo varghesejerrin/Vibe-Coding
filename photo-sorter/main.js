@@ -12,62 +12,77 @@ let editing = null;          // photo currently in editor
 let editSettings = null;
 
 const $ = id => document.getElementById(id);
-const status = msg => { $("status").textContent = msg; };
-if (!hasFS) $("fsWarn").style.display = "block";
+const status = msg => { const el = $("status"); if (el) el.textContent = msg; };
+const on = (id, ev, fn) => { const el = $(id); if (el) el[ev] = fn; };
+const show = (id, disp) => { const el = $(id); if (el) el.style.display = disp; };
+if (!hasFS && $("fsWarn")) $("fsWarn").style.display = "block";
 
 /* ---------- login gating (local mode when Firebase not connected) ---------- */
 function setToolEnabled(on) {
-  ["srcBtn","dstBtn"].forEach(id => $(id).disabled = !on);
-  if (!on) { $("scanBtn").disabled = true; $("sortBtn").disabled = true; $("batchBtn").disabled = true; }
+  ["srcBtn","dstBtn","openPhotoBtn"].forEach(id => { if ($(id)) $(id).disabled = !on; });
+  if (!on) ["scanBtn","sortBtn","batchBtn"].forEach(id => { if ($(id)) $(id).disabled = true; });
+}
+function setAuthStatus(user, role, configured) {
+  const dot = $("authDot"), who = $("authWho");
+  if (dot) dot.classList.toggle("on", !!user || !configured);
+  if (who) {
+    who.textContent = !configured ? "Local mode (no login)"
+      : user ? user.email : "Not logged in";
+    document.querySelectorAll(".admin-badge").forEach(el => el.remove());
+    if (user && role === "admin") { const b = document.createElement("span");
+      b.className = "admin-badge"; b.textContent = "Admin"; who.after(b); }
+  }
+  show("loginNavBtn", configured && !user ? "" : "none");
 }
 if (window.PSAuth) {
   PSAuth.onChange((user, role, configured) => {
+    setAuthStatus(user, role, configured);
     if (!configured) {
-      $("localMode").style.display = "block";
-      $("authWho").textContent = "Local mode (no login)";
-      $("loginBox").style.display = "none"; $("logoutBtn").style.display = "none";
+      show("localMode","block"); show("loginPrompt","none");
+      show("loginBox","none"); show("logoutBtn","none");
       setToolEnabled(true);
     } else if (user) {
-      $("localMode").style.display = "none"; $("loginBox").style.display = "none";
-      $("authWho").textContent = "Signed in as " + user.email + (role === "admin" ? " (admin)" : "");
-      $("logoutBtn").style.display = "";
-      $("adminLink").style.display = role === "admin" ? "" : "none";
+      show("localMode","none"); show("loginBox","none"); show("loginPrompt","none");
+      $("logoutBtn") && ($("logoutBtn").style.display = "");
+      /* Admin link is created only for verified admin — hidden from all other users. */
+      document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
+      if (role === "admin") { const a = document.createElement("a"); a.href = "admin.html";
+        a.textContent = "Admin"; a.className = "admin-nav-link";
+        const bar = document.querySelector(".authbar"); if (bar) bar.insertBefore(a, $("logoutBtn")); }
       setToolEnabled(true);
     } else {
-      $("authWho").textContent = "Not signed in";
-      $("loginBox").style.display = "block"; $("logoutBtn").style.display = "none";
-      $("adminLink").style.display = "none";
+      show("loginBox","block"); show("logoutBtn","none"); document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
       setToolEnabled(false);
     }
   });
-  const authErr = e => { $("authMsg").textContent = (e && e.message) || String(e); };
-  $("loginBtn").onclick = () => PSAuth.signIn($("authEmail").value.trim(), $("authPassword").value)
-    .then(() => $("authMsg").textContent = "").catch(authErr);
-  $("signupBtn").onclick = () => PSAuth.signUp($("authEmail").value.trim(), $("authPassword").value)
-    .then(() => $("authMsg").textContent = "Account created — check your email and click the verification link, then log in. Admin access needs a verified email.").catch(authErr);
-  $("resetBtn").onclick = () => {
+  const authErr = e => { if ($("authMsg")) $("authMsg").textContent = (e && e.message) || String(e); };
+  on("loginBtn", "onclick", () => PSAuth.signIn($("authEmail").value.trim(), $("authPassword").value)
+    .then(() => $("authMsg").textContent = "").catch(authErr));
+  on("signupBtn", "onclick", () => PSAuth.signUp($("authEmail").value.trim(), $("authPassword").value)
+    .then(() => $("authMsg").textContent = "Account created — check your email and click the verification link, then log in. Admin access needs a verified email.").catch(authErr));
+  on("resetBtn", "onclick", () => {
     const em = $("authEmail").value.trim();
     if (!em) { $("authMsg").textContent = "Enter your email first."; return; }
     PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
-  };
-  $("logoutBtn").onclick = () => PSAuth.signOut();
+  });
+  on("logoutBtn", "onclick", () => PSAuth.signOut());
   /* Admin tab: login only, no sign-up. Tab is UI only — admin role is
    * verified here after login and enforced server-side by Firestore rules. */
-  $("adminLoginBtn").onclick = () => {
+  on("adminLoginBtn", "onclick", () => {
     $("authMsg").textContent = "Verifying admin access…";
     PSAuth.signIn($("adminEmail").value.trim(), $("adminPassword").value)
       .then(() => {
         if (PSAuth.isAdmin) { window.location.href = "admin.html"; }
-        else { $("loginBox").style.display = "block";
+        else { show("loginBox","block");
           $("authMsg").textContent = "Access denied — this account is not an admin. " +
           "Admin needs a verified admin email. You are signed in as a normal user."; }
       }).catch(authErr);
-  };
-  $("adminResetBtn").onclick = () => {
+  });
+  on("adminResetBtn", "onclick", () => {
     const em = $("adminEmail").value.trim();
     if (!em) { $("authMsg").textContent = "Enter your admin email first."; return; }
     PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
-  };
+  });
 }
 
 /* ---------- folder picking ---------- */
@@ -85,7 +100,7 @@ async function collectFromHandle(dirHandle, prefix) {
   return files;
 }
 
-$("srcBtn").onclick = async () => {
+on("srcBtn", "onclick", async () => {
   if (hasFS) {
     try {
       sourceHandle = await showDirectoryPicker({ mode: "read" });
@@ -97,23 +112,23 @@ $("srcBtn").onclick = async () => {
   } else {
     $("srcFallback").click();
   }
-};
-$("srcFallback").onchange = e => {
+});
+on("srcFallback", "onchange", e => {
   sourceFiles = [...e.target.files].filter(f =>
     !OUTPUT_DIRS.some(d => (f.webkitRelativePath || "").split("/").includes(d)));
   $("srcName").textContent = sourceFiles.length + " files chosen";
   $("scanBtn").disabled = sourceFiles.length === 0;
   status(sourceFiles.length + " files found. Click Scan.");
-};
+});
 
-$("dstBtn").onclick = async () => {
+on("dstBtn", "onclick", async () => {
   if (!hasFS) { status("No destination folder support in this browser — sorted photos will download as a ZIP."); return; }
   try {
     destHandle = await showDirectoryPicker({ mode: "readwrite" });
     $("dstName").textContent = destHandle.name;
     status("Destination set: " + destHandle.name);
   } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
-};
+});
 
 /* ---------- image analysis (same logic as app.py) ---------- */
 function extOf(name) { const i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i).toLowerCase(); }
@@ -328,7 +343,7 @@ function groupPhotos(list) {
   }
 }
 
-$("scanBtn").onclick = async () => {
+on("scanBtn", "onclick", async () => {
   photos = []; skipped = [];
   const candidates = sourceFiles.filter(f => SUPPORTED.includes(extOf(f.name)) || [".heic",".heif"].includes(extOf(f.name)));
   let done = 0;
@@ -346,7 +361,7 @@ $("scanBtn").onclick = async () => {
       duplicates: c.duplicates, review: c.review, skipped: skipped.length }); }
   $("sortBtn").disabled = photos.length === 0;
   $("batchBtn").disabled = !photos.some(p => p.category === "good");
-};
+});
 
 function counts() {
   const c = { good: 0, duplicates: 0, review: 0 };
@@ -364,7 +379,7 @@ function safeName(name) {
 function render() {
   const c = counts();
   status("Good: " + c.good + " · Duplicates: " + c.duplicates + " · Review: " + c.review +
-         " · Skipped: " + skipped.length + " — click a photo to edit it.");
+         " · Skipped: " + skipped.length + " — click a photo to edit it in the Editor.");
   $("out").innerHTML = ["good","duplicates","review"].map(cat =>
     "<h2>" + cat + " (" + c[cat] + ")</h2><div class=grid>" +
     photos.filter(p => p.category === cat).map(p =>
@@ -375,7 +390,7 @@ function render() {
     (skipped.length ? "<h2>Skipped</h2>" + skipped.map(s =>
       "<div class=small>" + esc(s.name) + " — " + esc(s.reason) + "</div>").join("") : "");
   document.querySelectorAll(".card").forEach(card => {
-    card.onclick = () => openEditor(photos.find(p => p.name === card.dataset.name));
+    card.onclick = () => handoffToEditor(photos.find(p => p.name === card.dataset.name));
   });
 }
 
@@ -396,7 +411,7 @@ async function writeToDest(category, name, blob) {
   await writable.write(blob); await writable.close();
 }
 
-$("sortBtn").onclick = async () => {
+on("sortBtn", "onclick", async () => {
   if (destHandle) {
     if (!confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
                  destHandle.name + "? Originals stay untouched.")) return;
@@ -416,7 +431,7 @@ $("sortBtn").onclick = async () => {
     status("Downloaded photo-sorter-sorted.zip with good/ duplicates/ review/ inside.");
     trackUsage("zip_download", { total: photos.length });
   }
-};
+});
 
 function downloadBlob(blob, name) {
   const a = document.createElement("a");
@@ -662,7 +677,8 @@ const SLIDER_GROUPS = [
 ];
 let editorBitmap = null;
 async function openEditor(photo) {
-  if (!photo) return;
+  if (!photo || !$("editor")) return;
+  if ($("photoName")) $("photoName").textContent = photo.name;
   editing = photo; editSettings = defaultSettings();
   $("editorTitle").textContent = "Edit — " + photo.name;
   editorBitmap = await createImageBitmap(photo.file);
@@ -750,10 +766,10 @@ function drawEditor() {
 function updateCompare() {
   $("afterWrap").style.clipPath = "inset(0 0 0 " + Number($("compareRange").value) + "%)";
 }
-$("compareRange").oninput = updateCompare;
-$("cropSelect").onchange = e => { editSettings.crop = e.target.value; drawEditor(); trackTool("crop"); };
-$("splitSelect").onchange = e => { editSettings.split = e.target.value; drawEditor(); trackTool("split_toning"); };
-$("thirdsToggle").onchange = e => { $("thirds").style.display = e.target.checked ? "block" : "none"; };
+on("compareRange", "oninput", updateCompare);
+on("cropSelect", "onchange", e => { editSettings.crop = e.target.value; drawEditor(); trackTool("crop"); });
+on("splitSelect", "onchange", e => { editSettings.split = e.target.value; drawEditor(); trackTool("split_toning"); });
+on("thirdsToggle", "onchange", e => { $("thirds").style.display = e.target.checked ? "block" : "none"; });
 document.querySelectorAll("button[data-curve]").forEach(btn => btn.onclick = () => {
   editSettings = applyPatch(editSettings, { curve: btn.dataset.curve }); drawEditor(); drawCurve();
   trackTool("tone_curve");
@@ -775,12 +791,12 @@ function drawCurve() {
     ctx.arc(x/255*S, S - y/255*S, 6, 0, 7); ctx.fill(); });
 }
 let dragPoint = -1;
-$("curveCanvas").addEventListener("pointerdown", e => {
+if ($("curveCanvas")) $("curveCanvas").addEventListener("pointerdown", e => {
   const r = e.target.getBoundingClientRect(), S = r.width;
   const mx = (e.clientX-r.left)/S*255, my = 255 - (e.clientY-r.top)/r.height*255;
   dragPoint = editSettings.curvePoints.findIndex(([x,y]) => Math.hypot(x-mx,y-my) < 22);
 });
-$("curveCanvas").addEventListener("pointermove", e => {
+if ($("curveCanvas")) $("curveCanvas").addEventListener("pointermove", e => {
   if (dragPoint < 0) return;
   const r = e.target.getBoundingClientRect();
   const pts = editSettings.curvePoints;
@@ -792,10 +808,10 @@ $("curveCanvas").addEventListener("pointermove", e => {
 });
 window.addEventListener("pointerup", () => dragPoint = -1);
 
-$("autoBtn").onclick = () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); };
-$("applyRecsBtn").onclick = () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); };
-$("editorResetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
-$("closeEditorBtn").onclick = () => $("editor").classList.remove("open");
+on("autoBtn", "onclick", () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); });
+on("applyRecsBtn", "onclick", () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); });
+on("editorResetBtn", "onclick", () => { editSettings = defaultSettings(); syncEditor(); });
+on("closeEditorBtn", "onclick", () => { window.location.href = "sort.html"; });
 
 function editedName(name) {
   const d = name.lastIndexOf(".");
@@ -809,13 +825,12 @@ async function saveEdited(photo, settings) {
   if (destHandle) await writeToDest("edited", safeName(editedName(photo.name)), blob);
   else downloadBlob(blob, editedName(photo.name));
 }
-$("saveEditBtn").onclick = async () => {
+on("saveEditBtn", "onclick", async () => {
   await saveEdited(editing, editSettings);
   status("Saved edited copy of " + editing.name + (destHandle ? " into edited/." : " (downloaded)."));
   trackUsage("export_edited", { count: 1 });
-  $("editor").classList.remove("open");
-};
-$("batchBtn").onclick = async () => {
+});
+on("batchBtn", "onclick", async () => {
   const good = photos.filter(p => p.category === "good");
   if (!confirm("Auto-fix " + good.length + " good photos using each photo's recommendations, saving copies to " +
                (destHandle ? "edited/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
@@ -824,5 +839,60 @@ $("batchBtn").onclick = async () => {
     await saveEdited(p, recommendedSettings(p)); }
   status("Done — " + good.length + " auto-fixed copies saved. Originals untouched.");
   trackUsage("batch_autofix", { count: good.length });
-};
+});
 
+
+/* ---------- Sort -> Editor handoff via IndexedDB (blob stays on device) ---------- */
+function psDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("photo-sorter", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("handoff");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function handoffToEditor(photo) {
+  if (!photo) return;
+  try {
+    const db = await psDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("handoff", "readwrite");
+      tx.objectStore("handoff").put(
+        { name: photo.name, blob: photo.file, type: photo.file.type || "", savedAt: Date.now() },
+        "selectedPhoto");
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) { /* fall through: editor lets user open the photo directly */ }
+  window.location.href = "editor.html";
+}
+async function loadHandoffPhoto() {
+  const db = await psDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("handoff", "readonly").objectStore("handoff").get("selectedPhoto");
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+if (document.body.dataset.page === "editor") {
+  on("openPhotoBtn", "onclick", () => $("photoFallback").click());
+  on("photoFallback", "onchange", async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try { await openEditor(await analyze(f)); status("Editing " + f.name); }
+    catch (err) { status("Could not read that image."); }
+  });
+  (async () => {
+    try {
+      const saved = await loadHandoffPhoto();
+      if (saved && saved.blob) {
+        const file = new File([saved.blob], saved.name || "photo.jpg", { type: saved.type || saved.blob.type });
+        await openEditor(await analyze(file));
+        status("Editing " + file.name + " — handed off from Sort.");
+        const section = new URLSearchParams(window.location.search).get("section");
+        if (section && window.PhotoSorterUI) setTimeout(() => PhotoSorterUI.openEditorSection(section), 150);
+        return;
+      }
+    } catch (e) { /* no handoff */ }
+    status("Open a photo above, or click one on the Sort page.");
+  })();
+}

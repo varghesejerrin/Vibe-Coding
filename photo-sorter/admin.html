@@ -6,23 +6,37 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photo Sorter — Admin</title>
+<link rel="stylesheet" href="photo-sorter.css">
 <link rel="stylesheet" href="admin.css">
 </head>
-<body>
+<body data-page="admin">
 
-<header class="nav">
-  <div class="nav-inner">
-    <a class="brand" href="index.html">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>Photo Sorter</span>
-    </a>
-    <nav class="nav-links"><a href="index.html">Workspace</a><a href="index.html#features">Features</a></nav>
-    <div class="authbar">
-      <span id="who"></span>
-      <button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button>
-    </div>
-  </div>
-</header>
+<header class="nav"><div class="nav-inner">
+    <a class="brand" href="index.html" aria-label="Photo Sorter home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Photo Sorter</span></a>
+    <button id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
+    <nav class="nav-links" id="navLinks" aria-label="Pages">
+      <a class="nav-plain" href="index.html">Home</a>
+      <a class="nav-plain" href="sort.html">Sort</a>
+      <a class="nav-plain" href="editor.html">Editor</a>
+      <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="featuresMenu">Features <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="dropdown" id="featuresMenu" role="menu" aria-label="Features">
+          <a role="menuitem" href="sort.html"><strong>Sort</strong><span>Good, duplicates and review — automatically</span></a>
+          <a role="menuitem" href="index.html#feature-duplicates"><strong>Duplicates</strong><span>Exact and near copies, best one kept</span></a>
+          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Enhance</strong><span>Pro editing tools for every keeper</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Recommendations</strong><span>Plain-English fixes, one click to apply</span></a>
+        </div></div>
+      <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="toolsMenu">Tools <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="dropdown" id="toolsMenu" role="menu" aria-label="Editing tools">
+          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Basic</strong><span>Exposure, contrast, clarity, colour</span></a>
+          <a role="menuitem" href="editor.html?section=hsl" data-editor-section="hsl"><strong>HSL</strong><span>Hue, saturation and luminance mixer</span></a>
+          <a role="menuitem" href="editor.html?section=curve" data-editor-section="curve"><strong>Tone Curve</strong><span>Draggable curve and contrast presets</span></a>
+          <a role="menuitem" href="editor.html?section=detail" data-editor-section="detail"><strong>Detail</strong><span>Sharpening and noise reduction</span></a>
+          <a role="menuitem" href="editor.html?section=effects" data-editor-section="effects"><strong>Effects</strong><span>Vignette, grain, straighten, crop</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
+        </div></div>
+    </nav>
+    <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="who">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
+  </div></header>
 
 <main>
   <section class="hero">
@@ -38,7 +52,7 @@
 
     <div id="loginBox" class="card login-card" style="display:none">
       <div class="login-tabs" role="tablist" aria-label="Login type">
-        <a class="login-tab" href="index.html#workspace" role="tab" aria-selected="false">User</a>
+        <a class="login-tab" href="index.html" role="tab" aria-selected="false">User</a>
         <span class="login-tab active" role="tab" aria-selected="true">Admin</span>
       </div>
       <h3>Admin log in</h3>
@@ -51,7 +65,7 @@
 
     <div id="denied" class="warn card-note">Access denied — this account is not an admin.
     Admins are the verified emails in ADMIN_EMAILS (firebase-config.js) or users with role "admin" in Firestore.
-    <a href="index.html#workspace">Continue as a user ›</a></div>
+    <a href="index.html">Continue as a user ›</a></div>
 
     <div id="dash" style="display:none">
       <div class="cards" id="stats"></div>
@@ -69,7 +83,7 @@
 </main>
 
 <footer class="footer"><div class="wrap footer-inner">
-  <span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Back to Photo Sorter</a></span>
+  <span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a></span>
 </div></footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>

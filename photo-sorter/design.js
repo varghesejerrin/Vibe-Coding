@@ -59,7 +59,8 @@
   var pendingSection = null;
   function openEditorSection(name) {
     var editor = document.getElementById("editor");
-    if (!editor || !editor.classList.contains("open")) {
+    if (!editor) { window.location.href = "editor.html?section=" + encodeURIComponent(name); return; }
+    if (!editor.classList.contains("open")) {
       pendingSection = name;
       var status = document.getElementById("status");
       if (status) {
@@ -151,10 +152,10 @@
         closeDropdowns(null);
         closeMobileMenu();
         var section = link.getAttribute("data-editor-section");
-        if (section) {
+        if (section && document.body.dataset.page === "editor") {
           e.preventDefault();
           openEditorSection(section);
-        }
+        } /* otherwise follow href to editor.html?section=... */
       });
     });
   });
