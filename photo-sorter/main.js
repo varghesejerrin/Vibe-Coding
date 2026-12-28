@@ -722,6 +722,9 @@ async function openEditor(photo) {
   $("cropSelect").value = "original"; $("splitSelect").value = "none";
   drawEditor(); drawCurve();
   $("editor").classList.add("open");
+  $("editor").classList.remove("editor-locked");
+  if ($("editorHint")) $("editorHint").style.display = "none";
+  if ($("compareEmpty")) $("compareEmpty").style.display = "none";
   trackUsage("edit_open", { grade: photoGrade(photo) });
 }
 function buildPresets() {
@@ -754,9 +757,11 @@ function buildSliders() {
   const sectionKeys = ["basic", "detail", "effects"];
   $("sliderGroups").innerHTML = SLIDER_GROUPS.map(([title, sliders], gi) =>
     '<details class="editor-section" data-section="' + sectionKeys[gi] + '"' + (gi === 0 ? " open" : "") +
-    "><summary>" + title + '</summary><div class="section-body"><div class=sliders>' +
+    "><summary><span class=\"summary-title\">" + title +
+    '<span class="summary-sub">' + (["Exposure · contrast · clarity · colour","Sharpening · noise reduction","Vignette · grain · straighten"][gi] || "") +
+    '</span></span></summary><div class="section-body"><div class=sliders>' +
     sliders.map(s => sliderHTML(...s)).join("") + "</div></div></details>").join("") +
-    '<details class="editor-section" data-section="hsl"><summary>HSL colour mixer</summary>' +
+    '<details class="editor-section" data-section="hsl"><summary><span class="summary-title">HSL colour mixer<span class="summary-sub">Reds · oranges · yellows · greens · blues</span></span></summary>' +
     '<div class="section-body"><div class=sliders id="hslSliders"></div></div></details>';
   SLIDER_GROUPS.flatMap(g => g[1]).forEach(([key]) => {
     $("sl-" + key).oninput = e => { editSettings[key] = Number(e.target.value);
@@ -916,6 +921,9 @@ async function loadHandoffPhoto() {
   });
 }
 if (document.body.dataset.page === "editor") {
+  // Show every tool up front (locked until a photo opens) — no hidden features.
+  editSettings = defaultSettings();
+  buildPresets(); buildSliders(); buildHslSliders(); drawCurve();
   on("openPhotoBtn", "onclick", () => $("photoFallback").click());
   on("photoFallback", "onchange", async e => {
     const f = e.target.files && e.target.files[0];
