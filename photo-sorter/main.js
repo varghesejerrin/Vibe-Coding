@@ -916,6 +916,7 @@ async function openEditor(photo) {
   $("editor").classList.add("open");
   $("editor").classList.remove("editor-locked");
   if ($("editorHint")) $("editorHint").style.display = "none";
+  if ($("compare")) $("compare").classList.remove("is-empty");
   if ($("compareEmpty")) $("compareEmpty").style.display = "none";
   if ($("previewName")) $("previewName").textContent = photo.name;
   setPreviewMode("compare"); setPreviewZoom("fit"); setDirty(false); setFlowStep(2); updateFolderSelectionUI();
