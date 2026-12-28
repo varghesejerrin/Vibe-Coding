@@ -168,7 +168,7 @@ if (window.PSAuth) {
       "auth/cancelled-popup-request": "Google sign-in was cancelled. Try again.",
       "auth/popup-blocked": "Your browser blocked the Google popup. Allow popups for this site and try again.",
       "auth/unauthorized-domain": "This website domain is not authorized for Google sign-in yet. Add varghesejerrin.github.io in Firebase Authentication → Settings → Authorized domains.",
-      "auth/account-exists-with-different-credential": "An account already exists with this email using a different sign-in method. Log in with email/password first.",
+      "auth/account-exists-with-different-credential": "You already have an account with this email. Enter its password below to link Google.",
       "auth/network-request-failed": "Network problem — check your connection and try again.",
       "auth/weak-password": "Password is too weak. Use 8+ characters with uppercase, lowercase and a number.",
       "auth/email-already-in-use": "An account already exists with this email. Use Log in, or Continue with Google.",
@@ -176,14 +176,88 @@ if (window.PSAuth) {
     };
     if ($("authMsg")) $("authMsg").textContent = messages[code] || ((e && e.message) || String(e));
   };
+  /* Same-email linking: pending Google credential kept only in memory. */
+  let pendingGoogleCred = null;
+  const showLinkPanel = e => {
+    pendingGoogleCred = e.credential || (e.customData && e.customData.credential) || null;
+    const email = e.email || (e.customData && e.customData.email) || $("authEmail").value.trim();
+    if ($("linkEmail")) $("linkEmail").value = email || "";
+    if ($("linkGooglePanel")) $("linkGooglePanel").style.display = "block";
+    if ($("authMsg")) $("authMsg").textContent =
+      "You already have a Tessavue account" + (email ? " for " + email : "") +
+      ". Enter its password once to link Google — same account, either login after.";
+    if ($("linkPassword")) $("linkPassword").focus();
+  };
   on("googleBtn", "onclick", () => {
     const btn = $("googleBtn");
     if (btn) btn.disabled = true;
     if ($("authMsg")) $("authMsg").textContent = "Opening Google…";
     PSAuth.signInWithGoogle()
       .then(() => { if ($("authMsg")) $("authMsg").textContent = ""; })
-      .catch(friendlyAuthErr)
+      .catch(e => {
+        if (e && e.code === "auth/account-exists-with-different-credential") showLinkPanel(e);
+        else friendlyAuthErr(e);
+      })
       .finally(() => { if (btn) btn.disabled = false; });
+  });
+  on("toggleLinkBtn", "onclick", () => togglePassword("linkPassword", "toggleLinkBtn"));
+  on("linkCancelBtn", "onclick", () => {
+    pendingGoogleCred = null;
+    if ($("linkGooglePanel")) $("linkGooglePanel").style.display = "none";
+    if ($("linkPassword")) $("linkPassword").value = "";
+    if ($("authMsg")) $("authMsg").textContent = "Google linking cancelled. Log in with email/password, or try Google again.";
+  });
+  const submitLink = () => {
+    const email = $("linkEmail").value.trim(), password = $("linkPassword").value;
+    if (!pendingGoogleCred) { $("authMsg").textContent = "Tap Continue with Google first, then link."; return; }
+    if (!password) { $("authMsg").textContent = "Enter your Tessavue password to link Google."; return; }
+    $("linkGoogleBtn").disabled = true;
+    $("authMsg").textContent = "Linking Google to your account…";
+    PSAuth.linkPendingGoogle(email, password, pendingGoogleCred)
+      .then(() => {
+        pendingGoogleCred = null;
+        if ($("linkGooglePanel")) $("linkGooglePanel").style.display = "none";
+        if ($("linkPassword")) $("linkPassword").value = "";
+        $("authMsg").textContent = "Google linked — you can now log in either way.";
+      })
+      .catch(e => {
+        const code = (e && e.code) || "";
+        $("authMsg").textContent =
+          code === "auth/wrong-password" || code === "auth/invalid-credential"
+            ? "That password does not match this account. Try again, or use Forgot password."
+          : code === "auth/credential-already-in-use" || code === "auth/provider-already-linked"
+            ? "Google is already linked to an account. Log in with Google or email/password."
+          : ((e && e.message) || String(e));
+      })
+      .finally(() => { $("linkGoogleBtn").disabled = false; });
+  };
+  on("linkGoogleBtn", "onclick", submitLink);
+  if ($("linkPassword")) $("linkPassword").addEventListener("keydown", e => { if (e.key === "Enter") submitLink(); });
+  /* Logged-in Settings/Help: link Google anytime. */
+  const refreshLinkSettings = () => {
+    const btn = $("linkGoogleSettingsBtn"), st = $("linkStatus");
+    if (!btn || !window.PSAuth) return;
+    const linked = PSAuth.googleLinked;
+    btn.style.display = linked ? "none" : "";
+    if (st) st.textContent = linked
+      ? "Google is linked — log in with Google or email/password, same account."
+      : "Link Google so you can log in either way — same account.";
+  };
+  if (window.PSAuth) PSAuth.onChange(refreshLinkSettings);
+  on("linkGoogleSettingsBtn", "onclick", () => {
+    const btn = $("linkGoogleSettingsBtn"); btn.disabled = true;
+    PSAuth.linkGoogle()
+      .then(() => { refreshLinkSettings(); })
+      .catch(e => {
+        const code = (e && e.code) || "";
+        if ($("linkStatus")) $("linkStatus").textContent =
+          code === "auth/credential-already-in-use"
+            ? "That Google account is already linked to another Tessavue account."
+          : code === "auth/provider-already-linked" ? "Google is already linked."
+          : code === "auth/popup-closed-by-user" ? "Google linking was closed before finishing."
+          : ((e && e.message) || String(e));
+      })
+      .finally(() => { btn.disabled = false; });
   });
   const submitAuth = () => {
     const email = $("authEmail").value.trim(), password = $("authPassword").value;

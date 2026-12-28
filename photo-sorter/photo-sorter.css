@@ -836,3 +836,9 @@ body.auth-out .login-card,body.auth-pending .login-card{position:relative;z-inde
 .password-match{min-height:18px;margin-top:2px}
 .password-match.ok{color:#248a3d;font-weight:600}.password-match.bad{color:#d70015;font-weight:600}
 @media (prefers-color-scheme:dark){.google-btn{background:#fff;color:#1c1c1e}}
+
+/* Same-email Google linking */
+.link-panel{margin-top:18px;padding:18px;border:1px solid rgba(0,113,227,.25);border-radius:18px;background:rgba(0,113,227,.05)}
+.link-panel h3{margin:0 0 6px}
+.link-settings{margin-top:18px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08)}
+.link-settings .google-btn{width:100%}

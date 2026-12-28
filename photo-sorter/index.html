@@ -152,6 +152,19 @@
             <button id="adminResetBtn" class="btn btn-ghost" type="button">Forgot password</button>
           </div>
         </div>
+        <div id="linkGooglePanel" class="link-panel" style="display:none">
+          <h3>Link Google to your account</h3>
+          <p class="card-sub" id="linkGoogleMsg">You already have a Tessavue account with this email. Enter its password once to link Google — after that, either way logs you into the same account.</p>
+          <input id="linkEmail" type="email" placeholder="Email" autocomplete="email" readonly>
+          <div class="password-wrap">
+            <input id="linkPassword" type="password" placeholder="Your Tessavue password" autocomplete="current-password">
+            <button id="toggleLinkBtn" class="password-toggle" type="button" aria-label="Show password">Show</button>
+          </div>
+          <div class="actions auth-actions">
+            <button id="linkGoogleBtn" class="btn btn-primary auth-ok" type="button">Link &amp; log in</button>
+            <button id="linkCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+          </div>
+        </div>
         <p id="authMsg" role="status"></p>
       </div>
 
@@ -160,6 +173,10 @@
         <p class="card-sub" id="loggedInMsg">Choose where to go next — nothing opens automatically.</p>
         <div class="actions"><a class="btn btn-primary" href="sort.html">Go to Sort</a>
         <a class="btn btn-secondary" href="editor.html">Open Editor</a></div>
+        <div class="link-settings">
+          <p class="card-sub" id="linkStatus">Link Google so you can log in either way — same account.</p>
+          <button id="linkGoogleSettingsBtn" class="google-btn" type="button">Link Google account</button>
+        </div>
       </div>
 
       <div data-gated class="card side-card reveal">
