@@ -41,8 +41,8 @@
     </nav>
     <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html#login" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
   </div></header><main><div id="loginPrompt" class="card login-prompt" style="display:none"><h3>Log in to continue</h3><p class="card-sub">Login is shared across Tessavue pages. Your photos stay on your computer.</p><a class="btn btn-primary" href="index.html#login">Log in on Home</a></div><div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this computer and no usage data is sent.</div><section data-gated class="section"><div class="wrap"><p class="eyebrow reveal">Editor</p><h2 class="section-title reveal">Enhance. Beautifully.</h2>
-<div class="picker-grid"><div class="picker card"><span class="step">1</span><label>Photo</label><p class="card-sub">Click a photo on the Sort page, or open one here.</p><button id="openPhotoBtn" class="btn btn-primary" type="button">Open a photo…</button><span class="folder-name" id="photoName">none chosen</span><input id="photoFallback" type="file" accept="image/*" hidden></div>
-<div class="picker card"><span class="step">2</span><label>Destination folder</label><p class="card-sub">Edited copies go to edited/ inside it, or download if none chosen.</p><button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button><span class="folder-name" id="dstName">none chosen</span></div></div>
+<div class="picker-grid"><div class="picker card"><span class="step">1</span><label>Photo</label><p class="card-sub">Click a photo on the Sort page, open one here, or choose one from a folder.</p><div class="picker-actions"><button id="openPhotoBtn" class="btn btn-primary" type="button">Open a photo…</button><button id="chooseFolderBtn" class="btn btn-secondary" type="button">Choose from folder…</button></div><span class="folder-name" id="photoName">none chosen</span><input id="photoFallback" type="file" accept="image/*" hidden><input id="folderFallback" type="file" webkitdirectory multiple accept="image/*" hidden><div id="folderStrip" class="folder-strip" hidden><div class="folder-strip-head"><strong id="folderStripTitle">Folder photos</strong><span id="folderStripCount"></span></div><div class="folder-strip-actions"><button type="button" id="folderSelectAll" class="btn btn-ghost btn-small">Select all</button><button type="button" id="folderSelectNone" class="btn btn-ghost btn-small">Select none</button><span id="folderSelectedCount" class="folder-selected-count">0 selected for batch</span><button type="button" id="applyToSelectedBtn" class="btn btn-primary btn-small" disabled>Apply edit to selected</button></div><p class="small folder-strip-note">Tap a photo to edit it (ring + ✓ = now editing). Tick checkboxes to batch-apply the current edit to many photos. Originals are never overwritten.</p><div id="folderThumbs" class="folder-thumbs" role="listbox" aria-label="Photos in selected folder"></div></div></div>
+<div class="picker card"><span class="step">2</span><label>Destination folder</label><p class="card-sub">Edited copies go to edits/ inside it, or download if none chosen.</p><button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button><span class="folder-name" id="dstName">none chosen</span></div></div>
 <p id="status" role="status"></p></div></section><!-- Editor -->
 <div data-gated id="editor" class="open editor-page-panel editor-locked" aria-label="Photo editor">
   <div class="editor-box">
@@ -56,12 +56,32 @@
     <details class="editor-section" data-section="presets"><summary><span class="summary-title">Presets<span class="summary-sub">Portrait · Golden Hour · B&W Pro · Wedding Soft · Street</span></span></summary>
       <div class="section-body"><div class="preset-row" id="presetRow" aria-label="Presets"></div></div>
     </details>
+    <div class="preview-panel" id="previewPanel" aria-label="Live preview">
+      <div class="preview-toolbar">
+        <span class="preview-name" id="previewName">No photo yet</span>
+        <div class="segmented preview-segmented" role="group" aria-label="Before and after">
+          <button type="button" data-preview-mode="before">Before</button>
+          <button type="button" data-preview-mode="compare" class="active">Compare</button>
+          <button type="button" data-preview-mode="after">After</button>
+        </div>
+        <div class="segmented preview-segmented" role="group" aria-label="Preview zoom">
+          <button type="button" data-preview-zoom="fit" class="active">Fit</button>
+          <button type="button" data-preview-zoom="100">100%</button>
+        </div>
+      </div>
     <div class="compare" id="compare">
       <canvas id="beforeCanvas"></canvas>
       <div class="after-wrap" id="afterWrap"><canvas id="afterCanvas"></canvas></div>
       <div class="thirds" id="thirds" style="display:none"></div>
       <span class="compare-empty" id="compareEmpty">Your photo appears here — Before / After slider included</span><span class="tag before">Before</span><span class="tag after">After</span>
       <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison">
+    </div>
+      <div class="preview-save-row">
+        <button type="button" id="previewSaveBtn" class="btn btn-primary preview-save">Save</button>
+        <button type="button" id="previewSaveSelectedBtn" class="btn btn-primary preview-save" disabled>Save selected</button>
+        <button type="button" id="previewSaveAllBtn" class="btn btn-primary preview-save" disabled>Save all</button>
+        <span class="preview-save-note">Saves edited copies to <b>edits/</b> — originals untouched</span>
+      </div>
     </div>
     <div id="sliderGroups"></div>
     <details class="editor-section" data-section="curve"><summary><span class="summary-title">Tone curve<span class="summary-sub">Drag the points · Linear / Medium / Strong</span></span></summary>
@@ -174,7 +194,7 @@
       <button id="editorResetBtn" class="btn btn-ghost" type="button">Reset</button>
       <button id="saveEditBtn" class="btn btn-primary" type="button">Save edited copy</button>
     </div>
-    <p class="small">Non-destructive: saving writes a new JPG into <b>edited/</b> in your destination folder
+    <p class="small">Non-destructive: saving writes a new JPG into <b>edits/</b> in your destination folder
     (or downloads it if no destination is chosen). The original is untouched.
     Pro tools: exposure, highlights/shadows/whites/blacks, clarity/texture, dehaze, vibrance,
     temperature/tint, HSL colour mixer, tone curve, split toning, vignette, grain, sharpening,

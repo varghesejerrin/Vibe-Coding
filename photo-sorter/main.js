@@ -1,6 +1,6 @@
 "use strict";
 const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
-const OUTPUT_DIRS = ["good","duplicates","review","edited"];
+const OUTPUT_DIRS = ["good","duplicates","review","edits","edited"];
 const NEAR_DUP_MAX_HAMMING = 6;
 const hasFS = typeof window.showDirectoryPicker === "function";
 
@@ -19,7 +19,7 @@ if (!hasFS && $("fsWarn")) $("fsWarn").style.display = "block";
 
 /* ---------- login gating (local mode when Firebase not connected) ---------- */
 function setToolEnabled(on) {
-  ["srcBtn","dstBtn","openPhotoBtn"].forEach(id => { if ($(id)) $(id).disabled = !on; });
+  ["srcBtn","dstBtn","openPhotoBtn","chooseFolderBtn"].forEach(id => { if ($(id)) $(id).disabled = !on; });
   if (!on) ["scanBtn","sortBtn","batchBtn"].forEach(id => { if ($(id)) $(id).disabled = true; });
 }
 function setAuthStatus(user, role, configured) {
@@ -725,6 +725,8 @@ async function openEditor(photo) {
   $("editor").classList.remove("editor-locked");
   if ($("editorHint")) $("editorHint").style.display = "none";
   if ($("compareEmpty")) $("compareEmpty").style.display = "none";
+  if ($("previewName")) $("previewName").textContent = photo.name;
+  setPreviewMode("compare"); setPreviewZoom("fit"); updateFolderSelectionUI();
   trackUsage("edit_open", { grade: photoGrade(photo) });
 }
 function buildPresets() {
@@ -859,28 +861,31 @@ function editedName(name) {
   const d = name.lastIndexOf(".");
   return (d > 0 ? name.slice(0, d) : name) + "_edited.jpg";
 }
-async function saveEdited(photo, settings) {
+async function editedBlob(photo, settings) {
   const bitmap = await createImageBitmap(photo.file);
   let canvas = renderEdited(bitmap, settings, 4000);
   bitmap.close && bitmap.close();
   let quality = 0.92;
-  if (photo === editing && window.applyProFeatures) {
+  if ((photo === editing || (editing && photo.file === editing.file)) && window.applyProFeatures) {
     canvas = proExportCanvas(applyProFeatures(canvas));
     quality = proExportQuality();
   }
-  const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", quality));
-  if (destHandle) await writeToDest("edited", safeName(editedName(photo.name)), blob);
+  return new Promise(r => canvas.toBlob(r, "image/jpeg", quality));
+}
+async function saveEdited(photo, settings) {
+  const blob = await editedBlob(photo, settings);
+  if (destHandle) await writeToDest("edits", safeName(editedName(photo.name)), blob);
   else downloadBlob(blob, editedName(photo.name));
 }
 on("saveEditBtn", "onclick", async () => {
   await saveEdited(editing, editSettings);
-  status("Saved edited copy of " + editing.name + (destHandle ? " into edited/." : " (downloaded)."));
+  status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
   trackUsage("export_edited", { count: 1 });
 });
 on("batchBtn", "onclick", async () => {
   const good = photos.filter(p => p.category === "good");
   if (!confirm("Auto-fix " + good.length + " good photos using each photo's recommendations, saving copies to " +
-               (destHandle ? "edited/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
+               (destHandle ? "edits/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
   let done = 0;
   for (const p of good) { status("Auto-fixing… " + (++done) + " / " + good.length + " — " + p.name);
     await saveEdited(p, recommendedSettings(p)); }
@@ -920,11 +925,165 @@ async function loadHandoffPhoto() {
     req.onerror = () => reject(req.error);
   });
 }
+
+/* ---------- sticky preview controls + choose-from-folder ---------- */
+function setPreviewMode(mode) {
+  const range = $("compareRange"); if (!range) return;
+  range.value = mode === "before" ? 100 : mode === "after" ? 0 : 50;
+  updateCompare();
+  document.querySelectorAll("[data-preview-mode]").forEach(b =>
+    b.classList.toggle("active", b.dataset.previewMode === mode));
+}
+function setPreviewZoom(zoom) {
+  const panel = $("previewPanel"); if (!panel) return;
+  panel.classList.toggle("zoom-100", zoom === "100");
+  document.querySelectorAll("[data-preview-zoom]").forEach(b =>
+    b.classList.toggle("active", b.dataset.previewZoom === zoom));
+}
+let folderThumbUrls = [];
+let folderFiles = [];            // supported files currently in the strip
+const folderChecked = new Set(); // Files ticked for batch apply
+function updateFolderSelectionUI() {
+  const n = folderChecked.size;
+  if ($("folderSelectedCount")) $("folderSelectedCount").textContent =
+    n + " selected for batch";
+  const btn = $("applyToSelectedBtn");
+  if (btn) btn.disabled = n === 0 || !editing;
+  if ($("previewSaveSelectedBtn")) $("previewSaveSelectedBtn").disabled = n === 0 || !editing;
+  if ($("previewSaveAllBtn")) $("previewSaveAllBtn").disabled = !folderFiles.length || !editing;
+  if ($("previewSaveBtn")) $("previewSaveBtn").disabled = !editing;
+}
+function renderFolderStrip(files, folderName) {
+  const strip = $("folderStrip"), thumbs = $("folderThumbs");
+  if (!strip || !thumbs) return;
+  folderThumbUrls.forEach(u => URL.revokeObjectURL(u)); folderThumbUrls = [];
+  folderChecked.clear();
+  folderFiles = files.filter(f => SUPPORTED.includes(extOf(f.name)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  strip.hidden = false;
+  $("folderStripTitle").textContent = folderName || "Folder photos";
+  $("folderStripCount").textContent = folderFiles.length + " photo" + (folderFiles.length === 1 ? "" : "s") +
+    (folderFiles.length > 200 ? " · showing first 200" : "");
+  thumbs.innerHTML = "";
+  if (!folderFiles.length) {
+    thumbs.innerHTML = '<p class="small">No supported photos (JPG, PNG, WebP, GIF, BMP) in that folder.</p>';
+    updateFolderSelectionUI(); return;
+  }
+  folderFiles.slice(0, 200).forEach(f => {
+    const url = URL.createObjectURL(f); folderThumbUrls.push(url);
+    const wrap = document.createElement("div"); wrap.className = "folder-thumb-wrap";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "folder-thumb"; btn.title = "Edit " + f.name;
+    btn.setAttribute("aria-label", "Edit " + f.name);
+    const img = document.createElement("img"); img.src = url; img.alt = ""; img.loading = "lazy";
+    const cap = document.createElement("span"); cap.textContent = f.name;
+    const badge = document.createElement("span"); badge.className = "editing-badge"; badge.textContent = "✓ Editing";
+    btn.append(img, cap, badge);
+    btn.onclick = async () => {
+      thumbs.querySelectorAll(".folder-thumb").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      try { await openEditor(await analyze(f)); status("Editing " + f.name + " from folder.");
+        updateFolderSelectionUI();
+        $("previewPanel").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      catch (err) { status("Could not read that image."); }
+    };
+    const check = document.createElement("label"); check.className = "folder-check";
+    check.title = "Select " + f.name + " for batch apply";
+    const box = document.createElement("input"); box.type = "checkbox";
+    box.setAttribute("aria-label", "Select " + f.name + " for batch apply");
+    box.onchange = () => {
+      if (box.checked) folderChecked.add(f); else folderChecked.delete(f);
+      wrap.classList.toggle("checked", box.checked);
+      updateFolderSelectionUI();
+    };
+    check.appendChild(box);
+    wrap.append(btn, check);
+    thumbs.appendChild(wrap);
+  });
+  updateFolderSelectionUI();
+}
+async function applyEditToSelected() {
+  return applyEditToFiles(folderFiles.filter(f => folderChecked.has(f)), "selected");
+}
+async function applyEditToFiles(chosen, label) {
+  if (!chosen.length) { status(label === "all"
+    ? "Choose a folder first, then Save all."
+    : "Tick at least one photo checkbox first."); return; }
+  if (!editing || !editSettings) { status("Open and edit one photo first, then apply its edit to the selected photos."); return; }
+  const where = destHandle ? "edits/ in " + destHandle.name : "a ZIP download (tessavue-edited.zip)";
+  if (!confirm("Apply the current edit to " + chosen.length + " " + label + " photo" +
+      (chosen.length === 1 ? "" : "s") + ", saving edited copies to " + where +
+      "? Originals are never overwritten.")) return;
+  const btn = $("previewSaveSelectedBtn") || $("applyToSelectedBtn");
+  ["applyToSelectedBtn","previewSaveBtn","previewSaveSelectedBtn","previewSaveAllBtn"]
+    .forEach(id => { if ($(id)) $(id).disabled = true; });
+  const entries = []; let done = 0, failed = 0;
+  for (const f of chosen) {
+    btn.textContent = "Applying… " + (++done) + " / " + chosen.length;
+    status("Applying edit… " + done + " / " + chosen.length + " — " + f.name);
+    try {
+      const blob = await editedBlob({ file: f, name: f.name }, editSettings);
+      if (destHandle) await writeToDest("edits", safeName(editedName(f.name)), blob);
+      else entries.push({ path: "edits/" + safeName(editedName(f.name)), blob });
+    } catch (e) { failed++; }
+  }
+  if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-edited.zip");
+  if ($("previewSaveSelectedBtn")) $("previewSaveSelectedBtn").textContent = "Save selected";
+  if ($("applyToSelectedBtn")) $("applyToSelectedBtn").textContent = "Apply edit to selected";
+  status("Done — " + (chosen.length - failed) + " edited copies saved to " + where +
+    (failed ? " · " + failed + " failed" : "") + ". Originals untouched.");
+  trackUsage("batch_apply_selected", { count: chosen.length - failed });
+  updateFolderSelectionUI();
+}
 if (document.body.dataset.page === "editor") {
   // Show every tool up front (locked until a photo opens) — no hidden features.
   editSettings = defaultSettings();
   buildPresets(); buildSliders(); buildHslSliders(); drawCurve();
   on("openPhotoBtn", "onclick", () => $("photoFallback").click());
+  document.querySelectorAll("[data-preview-mode]").forEach(b =>
+    b.onclick = () => setPreviewMode(b.dataset.previewMode));
+  document.querySelectorAll("[data-preview-zoom]").forEach(b =>
+    b.onclick = () => setPreviewZoom(b.dataset.previewZoom));
+  on("compareRange", "oninput", () => { updateCompare();
+    document.querySelectorAll("[data-preview-mode]").forEach(b => b.classList.remove("active")); });
+  on("chooseFolderBtn", "onclick", async () => {
+    if (hasFS) {
+      try {
+        const handle = await showDirectoryPicker({ mode: "read" });
+        renderFolderStrip(await collectFromHandle(handle, ""), handle.name);
+        status("Folder chosen — tap a photo to edit it.");
+      } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
+    } else $("folderFallback").click();
+  });
+  on("folderSelectAll", "onclick", () => {
+    folderFiles.slice(0, 200).forEach(f => folderChecked.add(f));
+    document.querySelectorAll(".folder-thumb-wrap").forEach(w => {
+      w.classList.add("checked"); const b = w.querySelector("input[type=checkbox]"); if (b) b.checked = true; });
+    updateFolderSelectionUI();
+  });
+  on("folderSelectNone", "onclick", () => {
+    folderChecked.clear();
+    document.querySelectorAll(".folder-thumb-wrap").forEach(w => {
+      w.classList.remove("checked"); const b = w.querySelector("input[type=checkbox]"); if (b) b.checked = false; });
+    updateFolderSelectionUI();
+  });
+  on("applyToSelectedBtn", "onclick", applyEditToSelected);
+  on("previewSaveBtn", "onclick", async () => {
+    if (!editing) { status("Open a photo first."); return; }
+    await saveEdited(editing, editSettings);
+    status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
+    trackUsage("export_edited", { count: 1 });
+  });
+  on("previewSaveSelectedBtn", "onclick", applyEditToSelected);
+  on("previewSaveAllBtn", "onclick", () => applyEditToFiles(folderFiles.slice(0, 200), "all"));
+  on("folderFallback", "onchange", e => {
+    const files = [...e.target.files].filter(f =>
+      !OUTPUT_DIRS.some(d => (f.webkitRelativePath || "").split("/").includes(d)));
+    const root = files.length && files[0].webkitRelativePath
+      ? files[0].webkitRelativePath.split("/")[0] : "Folder photos";
+    renderFolderStrip(files, root);
+    status("Folder chosen — tap a photo to edit it.");
+  });
   on("photoFallback", "onchange", async e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;

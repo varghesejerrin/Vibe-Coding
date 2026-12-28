@@ -507,3 +507,80 @@ a.bento-card.feature-card:hover{background:#1d1d1f}
   .editor-box>.compare{grid-column:1;grid-row:5/span 16;position:sticky;top:196px}
   .editor-box>details.editor-section,.editor-box>#sliderGroups{grid-column:2;min-width:0}
 }
+
+/* ===== Editor live preview (Apple Photos style) + folder picker =====
+   Photo always visible: sticky side panel on desktop, sticky mini-stage
+   under the nav on phone/tablet; tools scroll past it. Frosted glass,
+   SF-like system font, blue pills, iOS segmented controls. */
+.editor-box{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+.picker-actions{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+.folder-strip{margin-top:16px;background:rgba(120,120,128,.12);border:1px solid rgba(120,120,128,.18);
+  border-radius:20px;padding:14px}
+.folder-strip-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+  font-size:14px;margin-bottom:10px}
+.folder-strip-head span{color:var(--muted);font-size:13px;text-align:right}
+.folder-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;
+  max-height:320px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.folder-thumb{border:2px solid transparent;background:#000;border-radius:14px;padding:0;cursor:pointer;
+  overflow:hidden;font:inherit;text-align:left}
+.folder-thumb img{width:100%;height:72px;object-fit:cover;display:block}
+.folder-thumb span{display:block;color:#f5f5f7;font-size:11px;line-height:1.3;padding:6px 8px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder-thumb:hover{border-color:rgba(0,113,227,.6)}
+.folder-thumb.selected{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.35)}
+.preview-panel{background:#000;border-radius:24px;padding:12px;margin-top:18px;
+  box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.preview-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+  padding:2px 4px 12px}
+.preview-name{color:#f5f5f7;font-size:14px;font-weight:600;letter-spacing:-.01em;
+  max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview-segmented{margin:0;background:rgba(120,120,128,.32);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+.preview-segmented button{color:#f5f5f7;padding:7px 14px;font-size:13.5px}
+.preview-segmented button.active{background:#fff;color:#1d1d1f;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.preview-panel .compare{margin-top:0;border-radius:16px}
+.preview-panel.zoom-100 .compare{overflow:auto;max-height:72dvh;overscroll-behavior:contain}
+.preview-panel.zoom-100 .compare canvas{width:1100px;max-width:none}
+.preview-panel.zoom-100 .after-wrap{width:1100px;right:auto}
+/* Phone/tablet: preview sticks under nav as a mini stage, tools scroll under it */
+@media(max-width:1099px){
+  .tool-palette{position:static}
+  .preview-panel{position:sticky;top:60px;z-index:35}
+  .preview-panel .compare{max-height:44dvh}
+  .preview-panel .compare>canvas{max-height:44dvh;width:100%;object-fit:contain;background:#000}
+  .preview-name{max-width:100%;flex-basis:100%}
+}
+/* Desktop: preview sticks on the left, tool sections scroll in right column */
+@media(min-width:1100px){
+  .editor-box>.preview-panel{grid-column:1;grid-row:5/span 16;position:sticky;top:196px;align-self:start}
+  .preview-panel .compare{max-height:calc(100dvh - 300px)}
+  .preview-panel .compare>canvas{max-height:calc(100dvh - 300px);width:100%;object-fit:contain;background:#000}
+}
+/* Keep before/after boxes identical when the stage is height-capped:
+   shrink-wrap the compare box to the displayed photo (paint mapping stays true). */
+.preview-panel .compare{width:fit-content;max-width:100%;margin-inline:auto}
+.preview-panel .compare>canvas{width:auto;max-width:100%}
+.preview-panel .after-wrap canvas{width:100%;height:100%}
+.preview-panel.zoom-100 .compare{width:auto}
+.preview-panel.zoom-100 .after-wrap canvas{height:auto}
+.folder-strip-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 8px}
+.folder-selected-count{font-size:13.5px;color:var(--muted);font-weight:600}
+.folder-strip-note{margin:0 0 10px}
+.folder-thumb-wrap{position:relative}
+.folder-thumb-wrap .folder-thumb{width:100%;display:block}
+.folder-thumb .editing-badge{display:none;position:absolute;top:8px;left:8px;background:var(--blue);
+  color:#fff;font-size:11px;font-weight:700;padding:4px 9px;border-radius:980px;white-space:nowrap}
+.folder-thumb.selected{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.45)}
+.folder-thumb.selected .editing-badge{display:block}
+.folder-thumb-wrap.checked .folder-thumb{border-color:#34c759;box-shadow:0 0 0 3px rgba(52,199,89,.4)}
+.folder-check{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;
+  background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.folder-check input{width:19px;height:19px;accent-color:#34c759;cursor:pointer;margin:0}
+.preview-save-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 4px 2px}
+.preview-save{border-radius:980px;padding:12px 26px;font-size:16px;font-weight:600;
+  background:var(--blue);color:#fff;border:0;cursor:pointer}
+.preview-save:hover:not(:disabled){background:#0077ed}
+.preview-save:disabled{opacity:.4;cursor:default}
+.preview-save-note{color:#a1a1a6;font-size:13.5px}
+.preview-save-note b{color:#f5f5f7}
