@@ -51,6 +51,23 @@ if (window.PSAuth) {
     PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
   };
   $("logoutBtn").onclick = () => PSAuth.signOut();
+  /* Admin tab: login only, no sign-up. Tab is UI only — admin role is
+   * verified here after login and enforced server-side by Firestore rules. */
+  $("adminLoginBtn").onclick = () => {
+    $("authMsg").textContent = "Verifying admin access…";
+    PSAuth.signIn($("adminEmail").value.trim(), $("adminPassword").value)
+      .then(() => {
+        if (PSAuth.isAdmin) { window.location.href = "admin.html"; }
+        else { $("loginBox").style.display = "block";
+          $("authMsg").textContent = "Access denied — this account is not an admin. " +
+          "Admin needs a verified admin email. You are signed in as a normal user."; }
+      }).catch(authErr);
+  };
+  $("adminResetBtn").onclick = () => {
+    const em = $("adminEmail").value.trim();
+    if (!em) { $("authMsg").textContent = "Enter your admin email first."; return; }
+    PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
+  };
 }
 
 /* ---------- folder picking ---------- */
@@ -682,10 +699,13 @@ function sliderHTML(key,label,min,max,step) {
     '" value="' + editSettings[key] + '"></label>';
 }
 function buildSliders() {
+  const sectionKeys = ["basic", "detail", "effects"];
   $("sliderGroups").innerHTML = SLIDER_GROUPS.map(([title, sliders], gi) =>
-    "<details" + (gi === 0 ? " open" : "") + "><summary>" + title + "</summary><div class=sliders>" +
-    sliders.map(s => sliderHTML(...s)).join("") + "</div></details>").join("") +
-    '<details><summary>HSL colour mixer</summary><div class=sliders id="hslSliders"></div></details>';
+    '<details class="editor-section" data-section="' + sectionKeys[gi] + '"' + (gi === 0 ? " open" : "") +
+    "><summary>" + title + '</summary><div class="section-body"><div class=sliders>' +
+    sliders.map(s => sliderHTML(...s)).join("") + "</div></div></details>").join("") +
+    '<details class="editor-section" data-section="hsl"><summary>HSL colour mixer</summary>' +
+    '<div class="section-body"><div class=sliders id="hslSliders"></div></div></details>';
   SLIDER_GROUPS.flatMap(g => g[1]).forEach(([key]) => {
     $("sl-" + key).oninput = e => { editSettings[key] = Number(e.target.value);
       $("out-" + key).textContent = e.target.value; drawEditor(); };
@@ -774,7 +794,7 @@ window.addEventListener("pointerup", () => dragPoint = -1);
 
 $("autoBtn").onclick = () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); };
 $("applyRecsBtn").onclick = () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); };
-$("resetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
+$("editorResetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
 $("closeEditorBtn").onclick = () => $("editor").classList.remove("open");
 
 function editedName(name) {

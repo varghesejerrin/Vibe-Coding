@@ -9,41 +9,68 @@
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-<main>
-  <h1>📊 Photo Sorter — Admin</h1>
-  <p class="sub">Usage monitoring. <a href="index.html">← Back to Photo Sorter</a>
-  <span id="who"></span> <button id="logoutBtn" class="secondary" style="display:none;padding:6px 12px">Log out</button></p>
 
-  <div class="warn" id="localMode">Firebase not connected yet — local mode. Connect it first
-  (see SETUP_FIREBASE.md): paste your config into firebase-config.js and your admin email
-  into ADMIN_EMAILS + firestore.rules.</div>
-
-  <div id="loginBox" style="display:none">
-    <h2>Admin log in</h2>
-    <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
-    <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
-    <button id="loginBtn">Log in</button>
-    <p id="authMsg"></p>
-  </div>
-
-  <div id="denied" class="warn">Access denied — this account is not an admin.
-  Admins are the emails in ADMIN_EMAILS (firebase-config.js) or users with role "admin" in Firestore.</div>
-
-  <div id="dash" style="display:none">
-    <div class="cards" id="stats"></div>
-    <div class="grid2">
-      <div><h2>Feature usage (most used)</h2><canvas id="featureChart" width="520" height="360"></canvas></div>
-      <div><h2>Daily active users — last 14 days</h2><canvas id="dailyChart" width="520" height="360"></canvas></div>
-      <div><h2>Tools used (sliders)</h2><canvas id="toolChart" width="520" height="360"></canvas></div>
-      <div><h2>Presets applied</h2><canvas id="presetChart" width="520" height="360"></canvas></div>
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Photo Sorter</span>
+    </a>
+    <nav class="nav-links"><a href="index.html">Workspace</a><a href="index.html#features">Features</a></nav>
+    <div class="authbar">
+      <span id="who"></span>
+      <button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button>
     </div>
-    <h2>Per-user activity</h2>
-    <div id="userTable"></div>
-    <h2>Recent events</h2>
-    <div id="recentTable"></div>
-    <p class="sub" id="loadNote"></p>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow reveal">Admin</p>
+    <h1 class="reveal">Usage, at a glance.</h1>
+    <p class="hero-sub reveal">Who’s using Photo Sorter, and which features they love most.</p>
+  </section>
+
+  <div class="wrap">
+    <div class="warn card-note" id="localMode">Firebase not connected yet — local mode. Connect it first
+    (see SETUP_FIREBASE.md): paste your config into firebase-config.js and your admin email
+    into ADMIN_EMAILS + firestore.rules.</div>
+
+    <div id="loginBox" class="card login-card" style="display:none">
+      <div class="login-tabs" role="tablist" aria-label="Login type">
+        <a class="login-tab" href="index.html#workspace" role="tab" aria-selected="false">User</a>
+        <span class="login-tab active" role="tab" aria-selected="true">Admin</span>
+      </div>
+      <h3>Admin log in</h3>
+      <p class="card-sub">Owner only. Admin requires a verified admin email; access is enforced by security rules.</p>
+      <input id="authEmail" type="email" placeholder="Admin email" autocomplete="email">
+      <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="actions"><button id="loginBtn" class="btn btn-dark" type="button">Log in as Admin</button></div>
+      <p id="authMsg" role="status"></p>
+    </div>
+
+    <div id="denied" class="warn card-note">Access denied — this account is not an admin.
+    Admins are the verified emails in ADMIN_EMAILS (firebase-config.js) or users with role "admin" in Firestore.
+    <a href="index.html#workspace">Continue as a user ›</a></div>
+
+    <div id="dash" style="display:none">
+      <div class="cards" id="stats"></div>
+      <div class="grid2">
+        <section class="card chart-card"><h2>Feature usage</h2><p class="card-sub">Most used first</p><canvas id="featureChart" width="520" height="360"></canvas></section>
+        <section class="card chart-card"><h2>Daily active users</h2><p class="card-sub">Last 14 days</p><canvas id="dailyChart" width="520" height="360"></canvas></section>
+        <section class="card chart-card"><h2>Tools used</h2><p class="card-sub">Editor sliders</p><canvas id="toolChart" width="520" height="360"></canvas></section>
+        <section class="card chart-card"><h2>Presets applied</h2><p class="card-sub">Favourite looks</p><canvas id="presetChart" width="520" height="360"></canvas></section>
+      </div>
+      <section class="card table-card"><h2>Per-user activity</h2><div class="table-scroll" id="userTable"></div></section>
+      <section class="card table-card"><h2>Recent events</h2><div class="table-scroll" id="recentTable"></div></section>
+      <p class="sub" id="loadNote"></p>
+    </div>
   </div>
 </main>
+
+<footer class="footer"><div class="wrap footer-inner">
+  <span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Back to Photo Sorter</a></span>
+</div></footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -51,5 +78,6 @@
 <script src="firebase-config.js"></script>
 <script src="auth.js"></script>
 <script src="admin.js"></script>
+<script src="design.js"></script>
 </body>
 </html>
