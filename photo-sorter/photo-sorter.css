@@ -911,3 +911,15 @@ body.auth-out .login-ribbon,body.auth-pending .login-ribbon{inset:-40px 0 auto}
   .editor-section{scroll-margin-top:76px}
   #editor.editor-page-panel .editor-box{padding-bottom:40px}
 }
+
+/* Editor empty state: no photo yet — hide split labels/slider so they
+   cannot overlap the centred placeholder text (screenshot 2026-12-28).
+   Tags/slider only appear once a photo is open (.is-empty removed). */
+.preview-panel .compare.is-empty{width:100%;min-height:280px}
+.compare.is-empty .tag,.compare.is-empty input[type=range],
+.compare.is-empty .after-wrap,.compare.is-empty .thirds{display:none}
+.compare.is-empty .compare-empty{inset:16px;display:flex;align-items:center;
+  justify-content:center;line-height:1.45;z-index:2}
+.compare:not(.is-empty) .compare-empty{display:none}
+.compare .tag{z-index:4;pointer-events:none}
+.compare input[type=range]{z-index:5}
