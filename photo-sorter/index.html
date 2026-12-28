@@ -112,14 +112,17 @@
           <button id="adminTabBtn" class="login-tab" type="button" role="tab" aria-selected="false" aria-controls="adminLoginPanel">Admin</button>
         </div>
         <div id="userLoginPanel" role="tabpanel">
-          <h3>Log in to use Tessavue</h3>
-          <p class="card-sub">Your photos stay on your computer. Login only enables the tool and anonymous usage counts.</p>
+          <div class="login-subtabs" role="tablist" aria-label="Log in or sign up">
+            <button id="loginModeBtn" class="login-subtab active" type="button" role="tab" aria-selected="true">Log in</button>
+            <button id="signupModeBtn" class="login-subtab" type="button" role="tab" aria-selected="false">Sign up</button>
+          </div>
+          <h3 id="authTitle">Welcome back</h3>
+          <p class="card-sub" id="authSub">Log in with your email to use Tessavue. Your photos stay on your computer.</p>
           <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
           <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
-          <div class="actions">
-            <button id="loginBtn" class="btn btn-primary" type="button">Log in</button>
-            <button id="signupBtn" class="btn btn-secondary" type="button">Sign up</button>
-            <button id="resetBtn" class="btn btn-ghost" type="button">Forgot password</button>
+          <div class="actions auth-actions">
+            <button id="authOkBtn" class="btn btn-primary auth-ok" type="button">OK</button>
+            <button id="resetBtn" class="btn btn-ghost auth-forgot" type="button">Forgot password?</button>
           </div>
         </div>
         <div id="adminLoginPanel" role="tabpanel" style="display:none">
@@ -128,7 +131,7 @@
           <input id="adminEmail" type="email" placeholder="Admin email" autocomplete="email">
           <input id="adminPassword" type="password" placeholder="Password" autocomplete="current-password">
           <div class="actions">
-            <button id="adminLoginBtn" class="btn btn-dark" type="button">Log in as Admin</button>
+            <button id="adminLoginBtn" class="btn btn-dark auth-ok" type="button">OK</button>
             <button id="adminResetBtn" class="btn btn-ghost" type="button">Forgot password</button>
           </div>
         </div>

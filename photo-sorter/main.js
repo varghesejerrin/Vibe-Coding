@@ -88,10 +88,39 @@ if (window.PSAuth) {
     }
   });
   const authErr = e => { if ($("authMsg")) $("authMsg").textContent = (e && e.message) || String(e); };
-  on("loginBtn", "onclick", () => PSAuth.signIn($("authEmail").value.trim(), $("authPassword").value)
-    .then(() => $("authMsg").textContent = "").catch(authErr));
-  on("signupBtn", "onclick", () => PSAuth.signUp($("authEmail").value.trim(), $("authPassword").value)
-    .then(() => $("authMsg").textContent = "Account created — check your email and click the verification link, then log in. Admin access needs a verified email.").catch(authErr));
+  /* Log in / Sign up small sub-tabs + single OK submit, so there is
+   * only one action button and no confusion which to press. */
+  let authMode = "login";
+  const setAuthMode = mode => {
+    authMode = mode;
+    const login = mode === "login";
+    if ($("loginModeBtn")) { $("loginModeBtn").classList.toggle("active", login);
+      $("loginModeBtn").setAttribute("aria-selected", String(login)); }
+    if ($("signupModeBtn")) { $("signupModeBtn").classList.toggle("active", !login);
+      $("signupModeBtn").setAttribute("aria-selected", String(!login)); }
+    if ($("authTitle")) $("authTitle").textContent = login ? "Welcome back" : "Create your account";
+    if ($("authSub")) $("authSub").textContent = login
+      ? "Log in with your email to use Tessavue. Your photos stay on your computer."
+      : "New here? Create an account with your email. Your photos stay on your computer.";
+    if ($("authPassword")) $("authPassword").autocomplete = login ? "current-password" : "new-password";
+    if ($("resetBtn")) $("resetBtn").style.display = login ? "" : "none";
+    if ($("authMsg")) $("authMsg").textContent = "";
+  };
+  on("loginModeBtn", "onclick", () => setAuthMode("login"));
+  on("signupModeBtn", "onclick", () => setAuthMode("signup"));
+  const submitAuth = () => {
+    const email = $("authEmail").value.trim(), password = $("authPassword").value;
+    if (authMode === "login")
+      PSAuth.signIn(email, password).then(() => $("authMsg").textContent = "").catch(authErr);
+    else
+      PSAuth.signUp(email, password)
+        .then(() => { setAuthMode("login");
+          $("authMsg").textContent = "Account created — check your email and click the verification link, then log in."; })
+        .catch(authErr);
+  };
+  on("authOkBtn", "onclick", submitAuth);
+  ["authEmail", "authPassword"].forEach(id => { const el = $(id);
+    if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); }); });
   on("resetBtn", "onclick", () => {
     const em = $("authEmail").value.trim();
     if (!em) { $("authMsg").textContent = "Enter your email first."; return; }
