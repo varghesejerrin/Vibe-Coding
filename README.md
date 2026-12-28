@@ -1,4 +1,16 @@
-# AA Battery Fleet Sim
+# Vibe-Coding
+
+Projects in this repo:
+
+| Project | What | Live / docs |
+|---|---|---|
+| AA Battery Fleet Sim | 3D simulation of AA-powered devices in a building, with per-device battery-life learning | [Live](https://varghesejerrin.github.io/Vibe-Coding/battery-fleet-sim/) · `battery-fleet-sim/` |
+| KJV Client Dashboard | Owner analytics and client ticket/chat/call portal for KJV Holdings agent clients (app is Muse-hosted; this folder holds spec/changelog) | [`kjv-client-dashboard/`](kjv-client-dashboard/README.md) |
+| Tessavue | Photo sorter + pro editor by Tesseract Photography (KJV Holdings): sort good/duplicates/review, edit, auto-enhance — photos never leave your computer | [Live](https://varghesejerrin.github.io/Vibe-Coding/photo-sorter/) · [`photo-sorter/`](photo-sorter/README.md) |
+
+---
+
+## AA Battery Fleet Sim
 
 A 3D simulation of AA-powered devices in a building. Each device estimates its own battery life and reports over simulated Bluetooth to a room node, which forwards to a local server.
 
