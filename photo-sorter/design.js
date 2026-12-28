@@ -1,8 +1,11 @@
-/* Photo Sorter design helpers: scroll reveal + User/Admin login tabs.
- * Tabs are UI only — admin access is verified after login in main.js and
- * enforced server-side by Firestore rules. */
+/* Photo Sorter design helpers: scroll reveal, User/Admin login tabs,
+ * Apple-style nav dropdowns, and collapsible editor sections.
+ * Tabs/dropdowns are UI only — admin access is verified after login in
+ * main.js and enforced server-side by Firestore rules. */
 (function () {
   "use strict";
+
+  /* ----- scroll reveal ----- */
   var revealEls = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
@@ -15,6 +18,181 @@
     revealEls.forEach(function (el) { el.classList.add("visible"); });
   }
 
+  /* ----- collapsible editor sections (smooth height + chevron) ----- */
+  function animateSection(details, open) {
+    var body = details.querySelector(".section-body");
+    if (!body || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      details.open = open;
+      return;
+    }
+    if (details.dataset.animating) return;
+    details.dataset.animating = "1";
+    if (open) {
+      details.open = true;
+      body.style.height = "0px";
+      requestAnimationFrame(function () {
+        body.style.height = body.scrollHeight + "px";
+      });
+    } else {
+      details.classList.add("closing");
+      body.style.height = body.scrollHeight + "px";
+      requestAnimationFrame(function () { body.style.height = "0px"; });
+    }
+    window.setTimeout(function () {
+      if (!open) details.open = false;
+      details.classList.remove("closing");
+      body.style.height = "";
+      delete details.dataset.animating;
+    }, 380);
+  }
+
+  document.addEventListener("click", function (e) {
+    var summary = e.target.closest ? e.target.closest(".editor-section > summary") : null;
+    if (!summary) return;
+    e.preventDefault();
+    var details = summary.parentElement;
+    animateSection(details, !details.open);
+  });
+
+  /* Open a named editor section; if the editor is not open yet, remember
+   * the choice and apply it when a photo is opened. */
+  var pendingSection = null;
+  function openEditorSection(name) {
+    var editor = document.getElementById("editor");
+    if (!editor || !editor.classList.contains("open")) {
+      pendingSection = name;
+      var status = document.getElementById("status");
+      if (status) {
+        status.textContent = "Scan a folder and click a photo to open the editor — " +
+          "the " + name + " tools will be expanded for you.";
+      }
+      var ws = document.getElementById("workspace");
+      if (ws) ws.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    var names = name === "effects" ? ["effects", "finish"] : [name];
+    var first = null;
+    names.forEach(function (n) {
+      var d = editor.querySelector('.editor-section[data-section="' + n + '"]');
+      if (d) {
+        if (!d.open) animateSection(d, true);
+        if (!first) first = d;
+      }
+    });
+    if (first) {
+      window.setTimeout(function () {
+        first.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  }
+  window.PhotoSorterUI = { openEditorSection: openEditorSection };
+
+  var editorEl = document.getElementById("editor");
+  if (editorEl && "MutationObserver" in window) {
+    new MutationObserver(function () {
+      if (pendingSection && editorEl.classList.contains("open")) {
+        var name = pendingSection;
+        pendingSection = null;
+        window.setTimeout(function () { openEditorSection(name); }, 80);
+      }
+    }).observe(editorEl, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  /* ----- nav dropdowns (Features / Tools) ----- */
+  var navLinks = document.getElementById("navLinks");
+  var menuBtn = document.getElementById("navMenuBtn");
+  var dropdowns = Array.prototype.slice.call(
+    document.querySelectorAll(".has-dropdown"));
+
+  function closeDropdowns(except) {
+    dropdowns.forEach(function (item) {
+      if (item === except) return;
+      item.classList.remove("open");
+      var btn = item.querySelector(".nav-drop-btn");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    });
+  }
+  function closeMobileMenu() {
+    if (navLinks) navLinks.classList.remove("mobile-open");
+    if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+  }
+
+  dropdowns.forEach(function (item) {
+    var btn = item.querySelector(".nav-drop-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var willOpen = !item.classList.contains("open");
+      closeDropdowns(item);
+      item.classList.toggle("open", willOpen);
+      btn.setAttribute("aria-expanded", String(willOpen));
+    });
+    btn.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        closeDropdowns(item);
+        item.classList.add("open");
+        btn.setAttribute("aria-expanded", "true");
+        var first = item.querySelector(".dropdown a");
+        if (first) first.focus();
+      }
+    });
+    /* Apple-style: once one menu is open, hovering a sibling switches. */
+    item.addEventListener("mouseenter", function () {
+      if (window.matchMedia("(hover: hover) and (min-width: 761px)").matches &&
+          dropdowns.some(function (d) { return d.classList.contains("open"); }) &&
+          !item.classList.contains("open")) {
+        closeDropdowns(item);
+        item.classList.add("open");
+        btn.setAttribute("aria-expanded", "true");
+      }
+    });
+    item.querySelectorAll(".dropdown a").forEach(function (link) {
+      link.addEventListener("click", function (e) {
+        closeDropdowns(null);
+        closeMobileMenu();
+        var section = link.getAttribute("data-editor-section");
+        if (section) {
+          e.preventDefault();
+          openEditorSection(section);
+        }
+      });
+    });
+  });
+
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest(".has-dropdown")) closeDropdowns(null);
+    if (navLinks && navLinks.classList.contains("mobile-open") &&
+        e.target.closest && !e.target.closest(".nav")) {
+      closeMobileMenu();
+      closeDropdowns(null);
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var openItem = dropdowns.filter(function (d) {
+      return d.classList.contains("open");
+    })[0];
+    closeDropdowns(null);
+    closeMobileMenu();
+    if (openItem) {
+      var btn = openItem.querySelector(".nav-drop-btn");
+      if (btn) btn.focus();
+    }
+  });
+
+  if (menuBtn && navLinks) {
+    menuBtn.addEventListener("click", function () {
+      var willOpen = !navLinks.classList.contains("mobile-open");
+      navLinks.classList.toggle("mobile-open", willOpen);
+      menuBtn.setAttribute("aria-expanded", String(willOpen));
+      if (!willOpen) closeDropdowns(null);
+    });
+    navLinks.querySelectorAll(".nav-plain").forEach(function (link) {
+      link.addEventListener("click", closeMobileMenu);
+    });
+  }
+
+  /* ----- User / Admin login tabs ----- */
   var userBtn = document.getElementById("userTabBtn");
   var adminBtn = document.getElementById("adminTabBtn");
   var userPanel = document.getElementById("userLoginPanel");

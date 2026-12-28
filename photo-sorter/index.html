@@ -17,10 +17,36 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span>Photo Sorter</span>
     </a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#features">Features</a>
-      <a href="#workspace">Workspace</a>
-      <a href="#privacy">Privacy</a>
+    <button id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
+      <span></span><span></span>
+    </button>
+    <nav class="nav-links" id="navLinks" aria-label="Sections">
+      <div class="nav-item has-dropdown">
+        <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="featuresMenu">Features
+          <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dropdown" id="featuresMenu" role="menu" aria-label="Features">
+          <a role="menuitem" href="#workspace"><strong>Sort</strong><span>Good, duplicates and review — automatically</span></a>
+          <a role="menuitem" href="#feature-duplicates"><strong>Duplicates</strong><span>Exact and near copies, best one kept</span></a>
+          <a role="menuitem" href="#workspace" data-editor-section="basic"><strong>Enhance</strong><span>Pro editing tools for every keeper</span></a>
+          <a role="menuitem" href="#feature-recommendations"><strong>Recommendations</strong><span>Plain-English fixes, one click to apply</span></a>
+        </div>
+      </div>
+      <div class="nav-item has-dropdown">
+        <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="toolsMenu">Tools
+          <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dropdown" id="toolsMenu" role="menu" aria-label="Editing tools">
+          <a role="menuitem" href="#workspace" data-editor-section="basic"><strong>Basic</strong><span>Exposure, contrast, clarity, colour</span></a>
+          <a role="menuitem" href="#workspace" data-editor-section="hsl"><strong>HSL</strong><span>Hue, saturation and luminance mixer</span></a>
+          <a role="menuitem" href="#workspace" data-editor-section="curve"><strong>Tone Curve</strong><span>Draggable curve and contrast presets</span></a>
+          <a role="menuitem" href="#workspace" data-editor-section="detail"><strong>Detail</strong><span>Sharpening and noise reduction</span></a>
+          <a role="menuitem" href="#workspace" data-editor-section="effects"><strong>Effects</strong><span>Vignette, grain, straighten, crop</span></a>
+          <a role="menuitem" href="#workspace" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
+        </div>
+      </div>
+      <a class="nav-plain" href="#workspace">Workspace</a>
+      <a class="nav-plain" href="#privacy">Privacy</a>
     </nav>
     <div class="authbar">
       <span id="authWho">Checking login…</span>
@@ -30,10 +56,10 @@
   </div>
 </header>
 
-<main id="top">
+<main id="top" class="page-layout">
 
   <!-- Hero -->
-  <section class="hero">
+  <section class="hero area-hero">
     <p class="eyebrow reveal">Photo Sorter</p>
     <h1 class="reveal">Your photos.<br>Sorted. <span class="gradient-text">Beautifully.</span></h1>
     <p class="hero-sub reveal">Duplicates out. Keepers in. Every shot graded, enhanced,
@@ -69,52 +95,8 @@
     </div>
   </section>
 
-  <!-- Features bento -->
-  <section class="section section-dark" id="features">
-    <div class="wrap">
-      <p class="eyebrow eyebrow-light reveal">Why Photo Sorter</p>
-      <h2 class="section-title reveal">A cleaner library.<br>With almost no effort.</h2>
-      <div class="bento">
-        <article class="bento-card bento-wide reveal">
-          <div class="bento-icon icon-blue"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5" fill="currentColor"/><rect x="13" y="3" width="8" height="8" rx="2.5" fill="currentColor" opacity=".45"/><rect x="3" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity=".2"/></svg></div>
-          <h3>Smart duplicate detection</h3>
-          <p>Exact copies and near-duplicates — resized, recompressed, re-saved — are grouped automatically. The sharpest, highest-resolution copy is kept as the good one.</p>
-        </article>
-        <article class="bento-card reveal">
-          <div class="bento-icon icon-green"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-8M22 19H2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
-          <h3>Graded A to E</h3>
-          <p>Sharpness, exposure, and resolution combine into a clear score for every photo.</p>
-        </article>
-        <article class="bento-card reveal">
-          <div class="bento-icon icon-purple"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" fill="currentColor"/><circle cx="19" cy="18" r="2" fill="currentColor" opacity=".5"/></svg></div>
-          <h3>Recommendations</h3>
-          <p>“Highlights clipped — reduce highlights.” Plain-English fixes, applied in one click.</p>
-        </article>
-        <article class="bento-card reveal">
-          <div class="bento-icon icon-orange"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h4M12 16h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="8" r="2.4" fill="currentColor"/><circle cx="10" cy="16" r="2.4" fill="currentColor"/></svg></div>
-          <h3>Pro editing tools</h3>
-          <p>Highlights, shadows, clarity, dehaze, HSL mixer, tone curve, split toning, presets — like a mini Lightroom.</p>
-        </article>
-        <article class="bento-card reveal">
-          <div class="bento-icon icon-teal"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" fill="currentColor" opacity=".25"/><path d="M9 12l2 2 4-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <h3>Private by design</h3>
-          <p>Scanning and editing happen in this tab. Originals are never deleted or overwritten.</p>
-        </article>
-        <article class="bento-card bento-wide reveal">
-          <div class="bento-icon icon-pink"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" fill="currentColor"/></svg></div>
-          <h3>Batch auto-fix</h3>
-          <p>Apply each good photo’s recommendations to the whole set at once. Enhanced copies land in <b>edited/</b> — originals untouched.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Workspace -->
-  <section class="section section-workspace" id="workspace">
-    <div class="wrap">
-      <p class="eyebrow reveal">Workspace</p>
-      <h2 class="section-title reveal">Pick a folder.<br>We’ll take it from there.</h2>
-
+  <!-- Login, sticky on the right on desktop, below the hero on mobile -->
+  <aside class="login-aside" aria-label="Login">
       <div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this
       computer, login is disabled, and no usage data is sent anywhere. See SETUP_FIREBASE.md to connect.</div>
 
@@ -146,6 +128,60 @@
         </div>
         <p id="authMsg" role="status"></p>
       </div>
+
+      <div class="card side-card reveal">
+        <h3>Private by design</h3>
+        <p class="card-sub">Photos are scanned and edited in this tab — nothing is uploaded.
+        Chrome or Edge gives full folder access; other browsers can download a sorted ZIP.</p>
+        <a class="btn-link" href="#privacy">How privacy works <span aria-hidden="true">›</span></a>
+      </div>
+  </aside>
+
+  <!-- Features bento -->
+  <section class="section section-dark area-features" id="features">
+    <div class="wrap">
+      <p class="eyebrow eyebrow-light reveal">Why Photo Sorter</p>
+      <h2 class="section-title reveal">A cleaner library.<br>With almost no effort.</h2>
+      <div class="bento">
+        <article class="bento-card bento-wide reveal" id="feature-duplicates">
+          <div class="bento-icon icon-blue"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5" fill="currentColor"/><rect x="13" y="3" width="8" height="8" rx="2.5" fill="currentColor" opacity=".45"/><rect x="3" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="8" height="8" rx="2.5" fill="currentColor" opacity=".2"/></svg></div>
+          <h3>Smart duplicate detection</h3>
+          <p>Exact copies and near-duplicates — resized, recompressed, re-saved — are grouped automatically. The sharpest, highest-resolution copy is kept as the good one.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-green"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-8M22 19H2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+          <h3>Graded A to E</h3>
+          <p>Sharpness, exposure, and resolution combine into a clear score for every photo.</p>
+        </article>
+        <article class="bento-card reveal" id="feature-recommendations">
+          <div class="bento-icon icon-purple"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" fill="currentColor"/><circle cx="19" cy="18" r="2" fill="currentColor" opacity=".5"/></svg></div>
+          <h3>Recommendations</h3>
+          <p>“Highlights clipped — reduce highlights.” Plain-English fixes, applied in one click.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-orange"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h4M12 16h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="8" r="2.4" fill="currentColor"/><circle cx="10" cy="16" r="2.4" fill="currentColor"/></svg></div>
+          <h3>Pro editing tools</h3>
+          <p>Highlights, shadows, clarity, dehaze, HSL mixer, tone curve, split toning, presets — like a mini Lightroom.</p>
+        </article>
+        <article class="bento-card reveal">
+          <div class="bento-icon icon-teal"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" fill="currentColor" opacity=".25"/><path d="M9 12l2 2 4-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Private by design</h3>
+          <p>Scanning and editing happen in this tab. Originals are never deleted or overwritten.</p>
+        </article>
+        <article class="bento-card bento-wide reveal">
+          <div class="bento-icon icon-pink"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" fill="currentColor"/></svg></div>
+          <h3>Batch auto-fix</h3>
+          <p>Apply each good photo’s recommendations to the whole set at once. Enhanced copies land in <b>edited/</b> — originals untouched.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Workspace -->
+  <section class="section section-workspace area-workspace" id="workspace">
+    <div class="wrap">
+      <p class="eyebrow reveal">Workspace</p>
+      <h2 class="section-title reveal">Pick a folder.<br>We’ll take it from there.</h2>
 
       <div class="warn card-note" id="fsWarn">Your browser doesn't support direct folder access (Chrome or Edge recommended).
       You can still pick a source folder below, scan, edit, and download the sorted result as a ZIP file.</div>
@@ -183,7 +219,7 @@
   </section>
 
   <!-- Privacy -->
-  <section class="section section-dark" id="privacy">
+  <section class="section section-dark area-privacy" id="privacy">
     <div class="wrap wrap-narrow center">
       <div class="bento-icon icon-teal center-icon reveal"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3" fill="currentColor"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="2.2"/></svg></div>
       <h2 class="section-title reveal">Your photos never<br>leave your computer.</h2>
@@ -210,7 +246,9 @@
       <button id="closeEditorBtn" class="btn btn-ghost btn-small" type="button">Done</button>
     </div>
     <div id="recommendations"></div>
-    <div class="preset-row" id="presetRow" aria-label="Presets"></div>
+    <details class="editor-section" data-section="presets"><summary>Presets</summary>
+      <div class="section-body"><div class="preset-row" id="presetRow" aria-label="Presets"></div></div>
+    </details>
     <div class="compare" id="compare">
       <canvas id="beforeCanvas"></canvas>
       <div class="after-wrap" id="afterWrap"><canvas id="afterCanvas"></canvas></div>
@@ -219,16 +257,18 @@
       <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison">
     </div>
     <div id="sliderGroups"></div>
-    <details open><summary>Tone curve (drag the points)</summary>
+    <details class="editor-section" data-section="curve"><summary>Tone curve (drag the points)</summary>
+      <div class="section-body">
       <div class="preset-row segmented">
         <button type="button" data-curve="linear">Linear</button>
         <button type="button" data-curve="medium">Medium contrast</button>
         <button type="button" data-curve="strong">Strong contrast</button>
       </div>
       <canvas id="curveCanvas" width="260" height="260"></canvas>
+      </div>
     </details>
-    <details><summary>Crop, split toning &amp; finish</summary>
-      <div class="sliders">
+    <details class="editor-section" data-section="finish"><summary>Crop, split toning &amp; finish</summary>
+      <div class="section-body"><div class="sliders">
         <label>Crop preset
           <select id="cropSelect">
             <option value="original">Original</option><option value="1:1">1:1 Square</option>
@@ -242,7 +282,7 @@
             <option value="sepia">Sepia</option>
           </select></label>
         <label class="toggle-label"><input type="checkbox" id="thirdsToggle"><span class="toggle" aria-hidden="true"></span> Rule-of-thirds overlay</label>
-      </div>
+      </div></div>
     </details>
     <div class="actions">
       <button id="autoBtn" class="btn btn-primary" type="button">Auto Enhance</button>

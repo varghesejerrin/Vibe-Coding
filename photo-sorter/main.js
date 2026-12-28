@@ -699,10 +699,13 @@ function sliderHTML(key,label,min,max,step) {
     '" value="' + editSettings[key] + '"></label>';
 }
 function buildSliders() {
+  const sectionKeys = ["basic", "detail", "effects"];
   $("sliderGroups").innerHTML = SLIDER_GROUPS.map(([title, sliders], gi) =>
-    "<details" + (gi === 0 ? " open" : "") + "><summary>" + title + "</summary><div class=sliders>" +
-    sliders.map(s => sliderHTML(...s)).join("") + "</div></details>").join("") +
-    '<details><summary>HSL colour mixer</summary><div class=sliders id="hslSliders"></div></details>';
+    '<details class="editor-section" data-section="' + sectionKeys[gi] + '"' + (gi === 0 ? " open" : "") +
+    "><summary>" + title + '</summary><div class="section-body"><div class=sliders>' +
+    sliders.map(s => sliderHTML(...s)).join("") + "</div></div></details>").join("") +
+    '<details class="editor-section" data-section="hsl"><summary>HSL colour mixer</summary>' +
+    '<div class="section-body"><div class=sliders id="hslSliders"></div></div></details>';
   SLIDER_GROUPS.flatMap(g => g[1]).forEach(([key]) => {
     $("sl-" + key).oninput = e => { editSettings[key] = Number(e.target.value);
       $("out-" + key).textContent = e.target.value; drawEditor(); };
