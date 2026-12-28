@@ -36,10 +36,10 @@ scans, photos sorted, most-used features/tools/presets, daily active users,
 per-user activity and recent events. Admin = email in `ADMIN_EMAILS`
 (`firebase-config.js`) or `role: "admin"` in Firestore.
 
-**Not connected yet?** The site runs in local/demo mode — tool usable, login
-disabled, banner shown. Follow [SETUP_FIREBASE.md](SETUP_FIREBASE.md) to create
-the free Firebase project, paste the config, enable Email/Password auth,
-publish `firestore.rules`, then sign up as admin first.
+**Connected:** Firebase project `photo-sorter-kjv` (free Spark),
+Email/Password auth enabled, Firestore in `us-east1`, admin
+`varghesejerrinjoe@gmail.com`. Login required once live. See
+[SETUP_FIREBASE.md](SETUP_FIREBASE.md).
 
 Other browsers (Safari/Firefox): you can still pick a source folder, scan and
 edit; sorted photos download as a ZIP instead of writing to a destination folder.

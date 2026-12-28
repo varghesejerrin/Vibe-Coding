@@ -1,7 +1,13 @@
 # Photo Sorter — Firebase setup (login + admin usage monitoring)
 
-Free **Spark plan** is enough — no credit card needed. Until you finish this,
-the site runs in local/demo mode (tool works, login disabled, nothing sent).
+Free **Spark plan** is enough — no credit card needed.
+
+**Status (2026-12-28): DONE.** Project `photo-sorter-kjv` created,
+Email/Password auth enabled, Firestore created in `us-east1`, real web
+config in `firebase-config.js`, admin email
+`varghesejerrinjoe@gmail.com` in config + `firestore.rules`.
+Remaining: publish `firestore.rules` in the console if not yet published,
+merge PR #2, sign up as admin first. Steps below kept for reference.
 
 ## 1. Create the Firebase project
 
@@ -31,8 +37,7 @@ the site runs in local/demo mode (tool works, login disabled, nothing sent).
 
 1. Left menu → **Build → Firestore Database → Create database**.
 2. Choose **Production mode** and a location near you (e.g. `us-east1`) → Enable.
-3. Open **`firestore.rules`** in this folder, replace
-   `PASTE_YOUR_ADMIN_EMAIL@example.com` with the same admin email as step 2.
+3. Open **`firestore.rules`** in this folder, admin email `varghesejerrinjoe@gmail.com` is already set.
 4. In the console: Firestore → **Rules** tab → delete what's there, paste the
    whole `firestore.rules` file → **Publish**.
 
