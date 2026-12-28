@@ -76,6 +76,12 @@
       <span class="compare-empty" id="compareEmpty">Your photo appears here — Before / After slider included</span><span class="tag before">Before</span><span class="tag after">After</span>
       <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison">
     </div>
+      <div class="preview-save-row">
+        <button type="button" id="previewSaveBtn" class="btn btn-primary preview-save">Save</button>
+        <button type="button" id="previewSaveSelectedBtn" class="btn btn-primary preview-save" disabled>Save selected</button>
+        <button type="button" id="previewSaveAllBtn" class="btn btn-primary preview-save" disabled>Save all</button>
+        <span class="preview-save-note">Saves edited copies to <b>edits/</b> — originals untouched</span>
+      </div>
     </div>
     <div id="sliderGroups"></div>
     <details class="editor-section" data-section="curve"><summary><span class="summary-title">Tone curve<span class="summary-sub">Drag the points · Linear / Medium / Strong</span></span></summary>

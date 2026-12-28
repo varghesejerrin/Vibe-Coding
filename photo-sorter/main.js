@@ -949,6 +949,9 @@ function updateFolderSelectionUI() {
     n + " selected for batch";
   const btn = $("applyToSelectedBtn");
   if (btn) btn.disabled = n === 0 || !editing;
+  if ($("previewSaveSelectedBtn")) $("previewSaveSelectedBtn").disabled = n === 0 || !editing;
+  if ($("previewSaveAllBtn")) $("previewSaveAllBtn").disabled = !folderFiles.length || !editing;
+  if ($("previewSaveBtn")) $("previewSaveBtn").disabled = !editing;
 }
 function renderFolderStrip(files, folderName) {
   const strip = $("folderStrip"), thumbs = $("folderThumbs");
@@ -1000,14 +1003,20 @@ function renderFolderStrip(files, folderName) {
   updateFolderSelectionUI();
 }
 async function applyEditToSelected() {
-  const chosen = folderFiles.filter(f => folderChecked.has(f));
-  if (!chosen.length) { status("Tick at least one photo checkbox first."); return; }
+  return applyEditToFiles(folderFiles.filter(f => folderChecked.has(f)), "selected");
+}
+async function applyEditToFiles(chosen, label) {
+  if (!chosen.length) { status(label === "all"
+    ? "Choose a folder first, then Save all."
+    : "Tick at least one photo checkbox first."); return; }
   if (!editing || !editSettings) { status("Open and edit one photo first, then apply its edit to the selected photos."); return; }
   const where = destHandle ? "edits/ in " + destHandle.name : "a ZIP download (tessavue-edited.zip)";
-  if (!confirm("Apply the current edit to " + chosen.length + " selected photo" +
+  if (!confirm("Apply the current edit to " + chosen.length + " " + label + " photo" +
       (chosen.length === 1 ? "" : "s") + ", saving edited copies to " + where +
       "? Originals are never overwritten.")) return;
-  const btn = $("applyToSelectedBtn"); btn.disabled = true;
+  const btn = $("previewSaveSelectedBtn") || $("applyToSelectedBtn");
+  ["applyToSelectedBtn","previewSaveBtn","previewSaveSelectedBtn","previewSaveAllBtn"]
+    .forEach(id => { if ($(id)) $(id).disabled = true; });
   const entries = []; let done = 0, failed = 0;
   for (const f of chosen) {
     btn.textContent = "Applying… " + (++done) + " / " + chosen.length;
@@ -1019,7 +1028,8 @@ async function applyEditToSelected() {
     } catch (e) { failed++; }
   }
   if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-edited.zip");
-  btn.textContent = "Apply edit to selected";
+  if ($("previewSaveSelectedBtn")) $("previewSaveSelectedBtn").textContent = "Save selected";
+  if ($("applyToSelectedBtn")) $("applyToSelectedBtn").textContent = "Apply edit to selected";
   status("Done — " + (chosen.length - failed) + " edited copies saved to " + where +
     (failed ? " · " + failed + " failed" : "") + ". Originals untouched.");
   trackUsage("batch_apply_selected", { count: chosen.length - failed });
@@ -1058,6 +1068,14 @@ if (document.body.dataset.page === "editor") {
     updateFolderSelectionUI();
   });
   on("applyToSelectedBtn", "onclick", applyEditToSelected);
+  on("previewSaveBtn", "onclick", async () => {
+    if (!editing) { status("Open a photo first."); return; }
+    await saveEdited(editing, editSettings);
+    status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
+    trackUsage("export_edited", { count: 1 });
+  });
+  on("previewSaveSelectedBtn", "onclick", applyEditToSelected);
+  on("previewSaveAllBtn", "onclick", () => applyEditToFiles(folderFiles.slice(0, 200), "all"));
   on("folderFallback", "onchange", e => {
     const files = [...e.target.files].filter(f =>
       !OUTPUT_DIRS.some(d => (f.webkitRelativePath || "").split("/").includes(d)));
