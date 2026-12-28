@@ -9,12 +9,12 @@
 <title>Photo Sorter — Your photos. Sorted. Beautifully.</title>
 <link rel="stylesheet" href="photo-sorter.css">
 </head>
-<body data-page="home">
+<body data-page="home" class="auth-pending">
 
 <header class="nav"><div class="nav-inner">
     <a class="brand" href="index.html" aria-label="Photo Sorter home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Photo Sorter</span></a>
-    <button id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
-    <nav class="nav-links" id="navLinks" aria-label="Pages">
+    <button data-gated id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
+    <nav data-gated class="nav-links" id="navLinks" aria-label="Pages">
       <a class="nav-plain active" href="index.html">Home</a>
       <a class="nav-plain" href="sort.html">Sort</a>
       <a class="nav-plain" href="editor.html">Editor</a>
@@ -41,7 +41,7 @@
 <main id="top" class="page-layout">
 
   <!-- Hero -->
-  <section class="hero area-hero">
+  <section data-gated class="hero area-hero">
     <p class="eyebrow reveal">Photo Sorter</p>
     <h1 class="reveal">Your photos.<br>Sorted. <span class="gradient-text">Beautifully.</span></h1>
     <p class="hero-sub reveal">Duplicates out. Keepers in. Every shot graded, enhanced,
@@ -75,6 +75,14 @@
       <div><strong>0</strong><span>photos uploaded, ever</span></div>
       <div><strong>100</strong><span>point quality score per photo</span></div>
     </div>
+  </section>
+
+  <!-- Login gate: only thing shown until logged in -->
+  <section class="login-gate" aria-label="Welcome">
+    <p class="eyebrow">Photo Sorter</p>
+    <h1>Your photos.<br>Sorted. <span class="gradient-text">Beautifully.</span></h1>
+    <p class="hero-sub">Log in to continue. Your photos never leave your computer.</p>
+    <p id="authLoading" class="auth-loading" role="status">Checking login…</p>
   </section>
 
   <!-- Login, sticky on the right on desktop, below the hero on mobile -->
@@ -118,7 +126,7 @@
         <a class="btn btn-secondary" href="editor.html">Open Editor</a></div>
       </div>
 
-      <div class="card side-card reveal">
+      <div data-gated class="card side-card reveal">
         <h3>Private by design</h3>
         <p class="card-sub">Photos are scanned and edited in this tab — nothing is uploaded.
         Chrome or Edge gives full folder access; other browsers can download a sorted ZIP.</p>
@@ -127,7 +135,7 @@
   </aside>
 
   <!-- Features bento -->
-  <section class="section section-dark area-features" id="features">
+  <section data-gated class="section section-dark area-features" id="features">
     <div class="wrap">
       <p class="eyebrow eyebrow-light reveal">Why Photo Sorter</p>
       <h2 class="section-title reveal">A cleaner library.<br>With almost no effort.</h2>
@@ -167,7 +175,7 @@
   </section>
 
   <!-- Privacy -->
-  <section class="section section-dark area-privacy" id="privacy">
+  <section data-gated class="section section-dark area-privacy" id="privacy">
     <div class="wrap wrap-narrow center">
       <div class="bento-icon icon-teal center-icon reveal"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3" fill="currentColor"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="2.2"/></svg></div>
       <h2 class="section-title reveal">Your photos never<br>leave your computer.</h2>
@@ -179,7 +187,7 @@
   </section>
 </main>
 
-<footer class="footer">
+<footer data-gated class="footer">
   <div class="wrap footer-inner">
     <span>Photo Sorter · A KJV Holdings tool</span>
     <span><a href="sort.html">Sort</a> · <a href="editor.html">Editor</a></span>

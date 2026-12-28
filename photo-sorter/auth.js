@@ -18,6 +18,7 @@
     typeof window.firebase !== "undefined";
 
   var auth = null, db = null, currentUser = null, currentRole = null;
+  var authReady = false; /* true after first onAuthStateChanged (or local mode) */
   var listeners = [];
   var toolTimers = {};
 
@@ -41,7 +42,7 @@
   }
   function notify() {
     listeners.forEach(function (fn) {
-      try { fn(currentUser, currentRole, configured); } catch (e) {}
+      try { fn(currentUser, currentRole, configured, authReady); } catch (e) {}
     });
   }
 
@@ -102,6 +103,7 @@
 
   if (configured && auth) {
     auth.onAuthStateChanged(function (user) {
+      authReady = true;
       currentUser = user;
       if (!user) { currentRole = null; notify(); return; }
       upsertUserDoc(user).then(function (role) {
@@ -117,7 +119,8 @@
     get role() { return currentRole; },
     get isAdmin() { return currentRole === "admin"; },
     get db() { return db; },
-    onChange: function (fn) { listeners.push(fn); fn(currentUser, currentRole, configured); },
+    onChange: function (fn) { if (!configured) authReady = true; listeners.push(fn); fn(currentUser, currentRole, configured, authReady); },
+    get ready() { return authReady; },
     track: track,
     trackTool: trackTool,
     signUp: function (email, password) {

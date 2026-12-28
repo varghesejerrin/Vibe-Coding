@@ -24,7 +24,11 @@ dry-run preview first.
 | Editor | `editor.html` | Pro tools, presets, recommendations, before/after, export. Clicking a photo on Sort hands it to Editor via IndexedDB (stays on device); or open a single photo directly |
 | Admin | `admin.html` | Usage monitoring. Hidden from users: no Admin link appears anywhere for non-admin/logged-out visitors — it only appears after a verified admin login. Direct URL is still blocked by Firestore rules + access-denied for non-admins |
 
-Login is shared across all pages (Firebase Auth). Sort/Editor show a login
+Login gate: logged out, Home shows only a minimal login page (name, tagline,
+User/Admin tabs, privacy line) — features, nav links and tool details stay
+hidden until login, with no flash while auth resolves. Direct Sort/Editor
+visits while logged out redirect to the login page. Login is shared across
+all pages (Firebase Auth). Sort/Editor show a login
 prompt linking Home when logged out.
 
 Open it in **Chrome or Edge** (folder access needs the File System Access API):
