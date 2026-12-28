@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" role="img" aria-label="Photo Sorter">
-  <title>Photo Sorter</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" role="img" aria-label="Tessavue">
+  <title>Tessavue</title>
   <defs>
     <linearGradient id="ps-grad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0071e3"/><stop offset=".42" stop-color="#bf5af2"/>
@@ -15,6 +15,6 @@
   <circle cx="60" cy="63" r="2.6" fill="url(#ps-grad)"/>
   <circle cx="89" cy="90" r="17" fill="#30d158" stroke="#fff" stroke-width="5"/>
   <path d="M81 90.5 L86.5 96 L97.5 84" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="142" y="62" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif" font-size="44" font-weight="700" letter-spacing="-1.5" fill="#f5f5f7">Photo Sorter</text>
+  <text x="142" y="62" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif" font-size="44" font-weight="700" letter-spacing="-1.5" fill="#f5f5f7">Tessavue</text>
   <text x="144" y="92" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',sans-serif" font-size="19" letter-spacing="2.5" fill="#a1a1a6">SORTED. BEAUTIFULLY.</text>
 </svg>

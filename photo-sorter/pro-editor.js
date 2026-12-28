@@ -1,5 +1,5 @@
 "use strict";
-/* Photo Sorter pro editor extras — 100% local canvas, no uploads, no paid APIs.
+/* Tessavue pro editor extras — 100% local canvas, no uploads, no paid APIs.
    Layers, masks, healing, background blur, text/watermark, flip, lens
    vignette correction, export presets, undo/redo. Approximations are
    labelled in README. Loaded after main.js; uses its globals. */

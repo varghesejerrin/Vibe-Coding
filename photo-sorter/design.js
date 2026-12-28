@@ -1,4 +1,4 @@
-/* Photo Sorter design helpers: scroll reveal, User/Admin login tabs,
+/* Tessavue design helpers: scroll reveal, User/Admin login tabs,
  * Apple-style nav dropdowns, and collapsible editor sections.
  * Tabs/dropdowns are UI only — admin access is verified after login in
  * main.js and enforced server-side by Firestore rules. */

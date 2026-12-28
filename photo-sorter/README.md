@@ -1,4 +1,8 @@
-# Photo Sorter
+# Tessavue
+
+**Your photos. Sorted. Beautifully.**
+
+By Tesseract Photography — a KJV Holdings product.
 
 Pass it a folder of pictures. It sorts them into:
 
@@ -187,12 +191,16 @@ a subtle ribbon swoosh.
   `apple-touch-icon.png` 180px) — binary files are not pushed through the
   GitHub connector; regenerate from `assets/logo.svg` as needed.
 
-### Tessera name — logo options (pending pick)
+### Tessavue logo options (pending pick)
 
-Name chosen: **Tessera** — tagline "Your photos. Sorted. Beautifully."
-Site is **not renamed yet** until a logo is picked:
+Name chosen: **Tessavue** — tagline "Your photos. Sorted. Beautifully."
+By Tesseract Photography, a KJV Holdings product. The site is renamed to
+Tessavue; the current in-site logo is option 3 geometry until Jerrin picks:
 
 1. `assets/logo-options/option-1-ribbon-t.svg` — Gradient Ribbon T
-2. `assets/logo-options/option-2-aperture-mosaic.svg` — Aperture Mosaic (tessera = mosaic tile)
+2. `assets/logo-options/option-2-aperture-mosaic.svg` — Aperture Mosaic (four tiles, aperture centre)
 3. `assets/logo-options/option-3-photo-stack.svg` — Photo Stack
 4. `assets/logo-options/option-4-minimal-t.svg` — Minimal T monogram
+
+Each option also has a wordmark lockup (`option-N-*-lockup.svg`):
+icon + "Tessavue" + "Your photos. Sorted. Beautifully."
