@@ -103,3 +103,35 @@ python3 app.py --folder ~/Pictures/trip --sort     # copy into good/ duplicates/
   Firebase 10.x compat SDKs from `gstatic.com` (auth + usage counts).
 - Python version binds to `127.0.0.1` only.
 - Originals untouched; output folders are never re-scanned; preview before sorting.
+
+## Security
+
+No website is 100% hack-proof; this is hardened as far as static GitHub
+Pages + Firebase allows:
+
+- **Content-Security-Policy** on both pages: scripts only from this site and
+  `www.gstatic.com` (official Firebase SDK), no inline scripts, no objects,
+  connections only to Firebase/Google endpoints. `referrer: no-referrer`.
+- **XSS:** filenames, emails and all Firestore data are HTML-escaped before
+  display; no `eval`. Filenames are sanitised (no path separators/traversal)
+  before writing sorted/ZIP/downloaded files.
+- **Login required** when Firebase is connected. Client-side admin check is
+  UI only — real enforcement is Firestore rules server-side.
+- **Admin needs a verified email** (client + rules), so nobody can sign up
+  with the admin's address first and claim admin. Users cannot promote
+  themselves or read anyone else's data; usage events must match the
+  writer's own uid/email, use a known event type, and stay small.
+- **Privacy:** usage events contain feature names + counts only — never
+  photo names, paths or content. Photos never leave the user's computer.
+- The Firebase web `apiKey` in `firebase-config.js` is **public by design**
+  (it identifies the project); security comes from Auth + Firestore rules,
+  not from hiding it. There are no secrets in this repo.
+- Client caps usage events at 300/session and debounces slider events.
+
+Remaining steps for the owner (console/account level, cannot be done in code):
+
+1. **Enable Firebase App Check** (reCAPTCHA v3) in the Firebase console and
+   enforce it for Firestore/Auth — blocks bots abusing the public config.
+2. **2FA** on the Google account that owns Firebase and on GitHub.
+3. Consider requiring **email verification for all users** before use, and
+   review Firebase Auth quotas / Firestore usage alerts as users grow.

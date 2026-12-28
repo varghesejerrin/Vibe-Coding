@@ -1,0 +1,808 @@
+"use strict";
+const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
+const OUTPUT_DIRS = ["good","duplicates","review","edited"];
+const NEAR_DUP_MAX_HAMMING = 6;
+const hasFS = typeof window.showDirectoryPicker === "function";
+
+let sourceHandle = null, destHandle = null;
+let sourceFiles = [];        // File objects from source (fallback or FS Access)
+let photos = [];             // analyzed results
+let skipped = [];
+let editing = null;          // photo currently in editor
+let editSettings = null;
+
+const $ = id => document.getElementById(id);
+const status = msg => { $("status").textContent = msg; };
+if (!hasFS) $("fsWarn").style.display = "block";
+
+/* ---------- login gating (local mode when Firebase not connected) ---------- */
+function setToolEnabled(on) {
+  ["srcBtn","dstBtn"].forEach(id => $(id).disabled = !on);
+  if (!on) { $("scanBtn").disabled = true; $("sortBtn").disabled = true; $("batchBtn").disabled = true; }
+}
+if (window.PSAuth) {
+  PSAuth.onChange((user, role, configured) => {
+    if (!configured) {
+      $("localMode").style.display = "block";
+      $("authWho").textContent = "Local mode (no login)";
+      $("loginBox").style.display = "none"; $("logoutBtn").style.display = "none";
+      setToolEnabled(true);
+    } else if (user) {
+      $("localMode").style.display = "none"; $("loginBox").style.display = "none";
+      $("authWho").textContent = "Signed in as " + user.email + (role === "admin" ? " (admin)" : "");
+      $("logoutBtn").style.display = "";
+      $("adminLink").style.display = role === "admin" ? "" : "none";
+      setToolEnabled(true);
+    } else {
+      $("authWho").textContent = "Not signed in";
+      $("loginBox").style.display = "block"; $("logoutBtn").style.display = "none";
+      $("adminLink").style.display = "none";
+      setToolEnabled(false);
+    }
+  });
+  const authErr = e => { $("authMsg").textContent = (e && e.message) || String(e); };
+  $("loginBtn").onclick = () => PSAuth.signIn($("authEmail").value.trim(), $("authPassword").value)
+    .then(() => $("authMsg").textContent = "").catch(authErr);
+  $("signupBtn").onclick = () => PSAuth.signUp($("authEmail").value.trim(), $("authPassword").value)
+    .then(() => $("authMsg").textContent = "Account created — check your email and click the verification link, then log in. Admin access needs a verified email.").catch(authErr);
+  $("resetBtn").onclick = () => {
+    const em = $("authEmail").value.trim();
+    if (!em) { $("authMsg").textContent = "Enter your email first."; return; }
+    PSAuth.resetPassword(em).then(() => $("authMsg").textContent = "Password reset email sent.").catch(authErr);
+  };
+  $("logoutBtn").onclick = () => PSAuth.signOut();
+}
+
+/* ---------- folder picking ---------- */
+async function collectFromHandle(dirHandle, prefix) {
+  const files = [];
+  for await (const entry of dirHandle.values()) {
+    if (entry.kind === "file") {
+      const f = await entry.getFile();
+      files.push(f);
+    } else if (entry.kind === "directory" && !OUTPUT_DIRS.includes(entry.name.toLowerCase())) {
+      // one level of subfolders, never our own output folders
+      if (!prefix) files.push(...await collectFromHandle(entry, entry.name));
+    }
+  }
+  return files;
+}
+
+$("srcBtn").onclick = async () => {
+  if (hasFS) {
+    try {
+      sourceHandle = await showDirectoryPicker({ mode: "read" });
+      $("srcName").textContent = sourceHandle.name;
+      sourceFiles = await collectFromHandle(sourceHandle, "");
+      status(sourceFiles.length + " files found. Click Scan.");
+      $("scanBtn").disabled = false;
+    } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
+  } else {
+    $("srcFallback").click();
+  }
+};
+$("srcFallback").onchange = e => {
+  sourceFiles = [...e.target.files].filter(f =>
+    !OUTPUT_DIRS.some(d => (f.webkitRelativePath || "").split("/").includes(d)));
+  $("srcName").textContent = sourceFiles.length + " files chosen";
+  $("scanBtn").disabled = sourceFiles.length === 0;
+  status(sourceFiles.length + " files found. Click Scan.");
+};
+
+$("dstBtn").onclick = async () => {
+  if (!hasFS) { status("No destination folder support in this browser — sorted photos will download as a ZIP."); return; }
+  try {
+    destHandle = await showDirectoryPicker({ mode: "readwrite" });
+    $("dstName").textContent = destHandle.name;
+    status("Destination set: " + destHandle.name);
+  } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
+};
+
+/* ---------- image analysis (same logic as app.py) ---------- */
+function extOf(name) { const i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i).toLowerCase(); }
+
+async function sha256Hex(file) {
+  const buf = await file.arrayBuffer();
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function grayCanvas(bitmap, w, h) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
+}
+function toGray(data) {
+  const g = new Float32Array(data.length / 4);
+  for (let i = 0, j = 0; i < data.length; i += 4, j++)
+    g[j] = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+  return g;
+}
+
+async function analyze(file) {
+  const bitmap = await createImageBitmap(file);
+  const w = bitmap.width, h = bitmap.height;
+  // sharpness: Laplacian variance on downscaled copy (max 512px)
+  const scale = Math.min(1, 512 / Math.max(w, h));
+  const sw = Math.max(3, Math.round(w * scale)), sh = Math.max(3, Math.round(h * scale));
+  const gray = toGray(grayCanvas(bitmap, sw, sh));
+  let sum = 0, n = 0;
+  const lap = [];
+  for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++) {
+    const i = y * sw + x;
+    const v = gray[i-sw] + gray[i+sw] + gray[i-1] + gray[i+1] - 4 * gray[i];
+    lap.push(v); sum += v; n++;
+  }
+  const mean = sum / n;
+  const sharpness = lap.reduce((a, v) => a + (v - mean) ** 2, 0) / n;
+  // brightness from 64x64
+  const small = toGray(grayCanvas(bitmap, 64, 64));
+  const brightness = small.reduce((a, v) => a + v, 0) / small.length;
+  // 8x8 average perceptual hash
+  const tiny = toGray(grayCanvas(bitmap, 8, 8));
+  const avg = tiny.reduce((a, v) => a + v, 0) / 64;
+  let ahash = 0n;
+  for (const p of tiny) ahash = (ahash << 1n) | (p > avg ? 1n : 0n);
+  const stats = photoStats(bitmap, gray, sw, sh);
+  bitmap.close && bitmap.close();
+
+  const megapixels = w * h / 1e6;
+  const score = Math.round((40 * Math.min(1, Math.log10(sharpness + 1) / 3)
+    + 30 * Math.max(0, 1 - Math.abs(brightness - 128) / 128)
+    + 30 * Math.min(1, megapixels / 8)) * 10) / 10;
+  const issues = [];
+  if (sharpness < 60) issues.push("blurry (sharpness " + Math.round(sharpness) + ")");
+  if (brightness < 40) issues.push("very dark (brightness " + Math.round(brightness) + "/255)");
+  if (brightness > 225) issues.push("overexposed (brightness " + Math.round(brightness) + "/255)");
+  return { file, name: file.name, width: w, height: h, megapixels: Math.round(megapixels * 100) / 100,
+           size: file.size, sharpness: Math.round(sharpness * 10) / 10,
+           brightness: Math.round(brightness * 10) / 10, score, issues,
+           sha256: await sha256Hex(file), ahash, stats, url: URL.createObjectURL(file) };
+}
+
+/* Histogram / colour / composition analysis for the recommendation tool. */
+function photoStats(bitmap, gray, sw, sh) {
+  const data = grayCanvas(bitmap, 128, 128);
+  let clipHi = 0, clipLo = 0, satSum = 0, rSum = 0, gSum = 0, bSum = 0;
+  let greenBlue = 0, warmSkin = 0, n = data.length / 4;
+  const lums = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2];
+    const lum = 0.299*r + 0.587*g + 0.114*b; lums.push(lum);
+    if (lum > 250) clipHi++; if (lum < 5) clipLo++;
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+    satSum += mx === 0 ? 0 : (mx - mn) / mx;
+    rSum += r; gSum += g; bSum += b;
+    if ((g > r && g > b) || (b > r && b > g)) greenBlue++;
+    if (r > g && g > b && r - b > 25 && r > 90) warmSkin++;
+  }
+  const mean = lums.reduce((a,v)=>a+v,0)/n;
+  const contrast = Math.sqrt(lums.reduce((a,v)=>a+(v-mean)**2,0)/n); // luminance std-dev
+  // noise estimate: high-frequency energy relative to overall detail (approx)
+  let hf = 0, hfn = 0;
+  for (let y = 1; y < sh-1; y += 2) for (let x = 1; x < sw-1; x += 2) {
+    const i = y*sw+x; hf += Math.abs(gray[i-1] - 2*gray[i] + gray[i+1]); hfn++;
+  }
+  const noise = hfn ? hf/hfn : 0;
+  // composition: centre vs edge brightness
+  let centre = 0, cn = 0, edge = 0, en = 0;
+  for (let y = 0; y < sh; y += 4) for (let x = 0; x < sw; x += 4) {
+    const v = gray[y*sw+x];
+    if (x > sw/3 && x < 2*sw/3 && y > sh/3 && y < 2*sh/3) { centre += v; cn++; }
+    else { edge += v; en++; }
+  }
+  // horizon tilt estimate: dominant near-horizontal edge angle (Sobel, approx)
+  const bins = new Array(21).fill(0);
+  for (let y = 1; y < sh-1; y += 2) for (let x = 1; x < sw-1; x += 2) {
+    const i = y*sw+x;
+    const gx = gray[i+1]-gray[i-1], gy = gray[i+sw]-gray[i-sw];
+    const mag = Math.abs(gx)+Math.abs(gy);
+    if (mag < 60) continue;
+    let ang = Math.atan2(gy, gx) * 180/Math.PI;      // gradient direction
+    let edgeAng = ang + 90; if (edgeAng > 90) edgeAng -= 180; if (edgeAng < -90) edgeAng += 180;
+    if (Math.abs(edgeAng) <= 10) bins[Math.round(edgeAng)+10] += mag;
+  }
+  const bestBin = bins.indexOf(Math.max(...bins));
+  const horizonTilt = bins[bestBin] > 0 ? bestBin - 10 : 0;
+  return {
+    clipHiPct: Math.round(clipHi/n*1000)/10, clipLoPct: Math.round(clipLo/n*1000)/10,
+    saturation: Math.round(satSum/n*100), contrast: Math.round(contrast),
+    castRB: Math.round((rSum/Math.max(1,bSum))*100)/100,   // >1 warm, <1 blue
+    castG: Math.round((gSum/Math.max(1,(rSum+bSum)/2))*100)/100,
+    noise: Math.round(noise*10)/10,
+    centreEdge: Math.round(((centre/Math.max(1,cn)) - (edge/Math.max(1,en)))) ,
+    greenBluePct: Math.round(greenBlue/n*100), warmSkinPct: Math.round(warmSkin/n*100),
+    horizonTilt,
+  };
+}
+
+function photoGrade(p) {
+  let pts = p.score - Math.min(18, p.stats.clipHiPct*1.5) - Math.min(12, p.stats.clipLoPct);
+  return pts >= 82 ? "A" : pts >= 70 ? "B" : pts >= 55 ? "C" : pts >= 40 ? "D" : "E";
+}
+function bestPreset(p) {
+  const st = p.stats;
+  if (st.warmSkinPct > 18) return "Portrait";
+  if (st.greenBluePct > 45 && st.saturation > 25) return "Landscape Vivid";
+  if (st.castRB > 1.25) return "Golden Hour";
+  if (p.brightness < 80) return "Moody";
+  if (st.saturation < 12) return "B&W Pro";
+  return "Wedding Soft";
+}
+/* Plain-English recommendations, each with a one-click settings patch. */
+function recommendations(p) {
+  const st = p.stats, recs = [];
+  if (st.clipHiPct > 2) recs.push({ text: "Highlights clipped " + st.clipHiPct + "% — reduce highlights −" + Math.min(60, Math.round(st.clipHiPct*6)),
+    patch: { highlights: -Math.min(60, Math.round(st.clipHiPct*6)), whites: -20 } });
+  if (st.clipLoPct > 3) recs.push({ text: "Shadows crushed " + st.clipLoPct + "% — lift shadows +" + Math.min(50, Math.round(st.clipLoPct*4)),
+    patch: { shadows: Math.min(50, Math.round(st.clipLoPct*4)), blacks: 15 } });
+  if (p.brightness < 95) recs.push({ text: "Underexposed (brightness " + Math.round(p.brightness) + ") — exposure +" + (Math.min(1.2,(120-p.brightness)/70)).toFixed(1),
+    patch: { exposure: Math.round(Math.min(1.2,(120-p.brightness)/70)*10)/10 } });
+  if (p.brightness > 175) recs.push({ text: "Overexposed (brightness " + Math.round(p.brightness) + ") — exposure −" + (Math.min(1,(p.brightness-150)/80)).toFixed(1),
+    patch: { exposure: -Math.round(Math.min(1,(p.brightness-150)/80)*10)/10 } });
+  if (st.castRB < 0.88) recs.push({ text: "Blue colour cast — warm temperature +12", patch: { temperature: 12 } });
+  if (st.castRB > 1.3) recs.push({ text: "Strong warm/orange cast — cool temperature −12", patch: { temperature: -12 } });
+  if (st.castG > 1.12) recs.push({ text: "Green tint — magenta tint +10", patch: { tint: 10 } });
+  if (st.contrast < 38) recs.push({ text: "Low contrast (" + st.contrast + ") — medium tone curve + clarity +15",
+    patch: { curve: "medium", clarity: 15 } });
+  if (st.saturation < 18 && p.brightness >= 60) recs.push({ text: "Colours look flat (saturation " + st.saturation + "%) — vibrance +25",
+    patch: { vibrance: 25 } });
+  if (st.saturation > 55) recs.push({ text: "Colours may be oversaturated (" + st.saturation + "%) — saturation −10",
+    patch: { saturation: 90 } });
+  if (p.sharpness < 150) recs.push({ text: "Soft (sharpness " + Math.round(p.sharpness) + ") — sharpen +40, clarity +20",
+    patch: { sharpness: 40, clarity: 20 } });
+  if (st.noise > 14) recs.push({ text: "Visible grain/noise — noise reduction 35 (softens slightly)",
+    patch: { noise: 35 } });
+  if (Math.abs(st.horizonTilt) >= 2) recs.push({ text: "Horizon may be tilted ~" + st.horizonTilt + "° — straighten " + (-st.horizonTilt) + "° (check preview)",
+    patch: { straighten: -st.horizonTilt } });
+  if (st.centreEdge < -25) recs.push({ text: "Subject area darker than edges — lift shadows +20 and add vignette to draw the eye in",
+    patch: { shadows: 20, vignette: 25 } });
+  if (p.megapixels < 2) recs.push({ text: "Low resolution (" + p.megapixels + "MP) — fine for phone/social, avoid large prints", patch: null });
+  if (!recs.length) recs.push({ text: "Looks well-exposed and sharp — a light auto-enhance is all it needs", patch: null });
+  return recs;
+}
+function recommendedSettings(p) {
+  let s = autoSettings(p);
+  for (const r of recommendations(p)) {
+    if (!r.patch) continue;
+    const patch = { ...r.patch };
+    // stacked recommendations: keep the stronger adjustment, don't weaken it
+    for (const k of ["shadows","highlights","clarity","sharpness","vignette"])
+      if (patch[k] !== undefined && Math.abs(s[k]) > Math.abs(patch[k])) delete patch[k];
+    s = applyPatch(s, patch);
+  }
+  return s;
+}
+
+
+function hamming(a, b) { let x = a ^ b, c = 0; while (x) { c += Number(x & 1n); x >>= 1n; } return c; }
+
+function groupPhotos(list) {
+  const parent = list.map((_, i) => i);
+  const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j];
+    if (a.sha256 === b.sha256) parent[find(j)] = find(i);
+    else if (hamming(a.ahash, b.ahash) <= NEAR_DUP_MAX_HAMMING) {
+      const ra = a.width / a.height, rb = b.width / b.height;
+      if (Math.abs(ra - rb) / Math.max(ra, rb) < 0.15) parent[find(j)] = find(i);
+    }
+  }
+  const groups = {};
+  list.forEach((p, i) => { (groups[find(i)] = groups[find(i)] || []).push(i); });
+  for (const members of Object.values(groups)) {
+    const keeper = members.reduce((best, i) =>
+      (list[i].score > list[best].score ||
+       (list[i].score === list[best].score && list[i].size > list[best].size)) ? i : best, members[0]);
+    for (const i of members) {
+      const p = list[i];
+      if (members.length > 1 && i !== keeper) {
+        p.category = "duplicates";
+        p.reason = (p.sha256 === list[keeper].sha256 ? "exact copy" : "near-duplicate") +
+          " of " + list[keeper].name + " (kept score " + list[keeper].score + " vs " + p.score + ")";
+      } else if (p.issues.length) {
+        p.category = "review"; p.reason = p.issues.join("; ");
+      } else {
+        p.category = "good";
+        p.reason = "sharp, well-exposed" + (members.length > 1 ? "; best of duplicate group" : "");
+      }
+    }
+  }
+}
+
+$("scanBtn").onclick = async () => {
+  photos = []; skipped = [];
+  const candidates = sourceFiles.filter(f => SUPPORTED.includes(extOf(f.name)) || [".heic",".heif"].includes(extOf(f.name)));
+  let done = 0;
+  for (const f of candidates) {
+    status("Scanning… " + (++done) + " / " + candidates.length + " — " + f.name);
+    if ([".heic",".heif"].includes(extOf(f.name))) {
+      skipped.push({ name: f.name, reason: "HEIC not supported in browser — convert to JPG first" }); continue;
+    }
+    try { photos.push(await analyze(f)); }
+    catch (e) { skipped.push({ name: f.name, reason: "could not read image" }); }
+  }
+  groupPhotos(photos);
+  render();
+  { const c = counts(); trackUsage("scan", { total: photos.length, good: c.good,
+      duplicates: c.duplicates, review: c.review, skipped: skipped.length }); }
+  $("sortBtn").disabled = photos.length === 0;
+  $("batchBtn").disabled = !photos.some(p => p.category === "good");
+};
+
+function counts() {
+  const c = { good: 0, duplicates: 0, review: 0 };
+  photos.forEach(p => c[p.category]++);
+  return c;
+}
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch])); }
+/* Strip path separators / traversal / control chars from any filename we write. */
+function safeName(name) {
+  const base = String(name || "photo").split(/[\\/]/).pop()
+    .replace(/[\u0000-\u001f\u007f]/g, "").replace(/^\.+/, "").trim();
+  return base && base !== "." && base !== ".." ? base.slice(0, 180) : "photo.jpg";
+}
+
+function render() {
+  const c = counts();
+  status("Good: " + c.good + " · Duplicates: " + c.duplicates + " · Review: " + c.review +
+         " · Skipped: " + skipped.length + " — click a photo to edit it.");
+  $("out").innerHTML = ["good","duplicates","review"].map(cat =>
+    "<h2>" + cat + " (" + c[cat] + ")</h2><div class=grid>" +
+    photos.filter(p => p.category === cat).map(p =>
+      '<div class=card data-name="' + esc(p.name) + '"><img src="' + p.url + '" alt="">' +
+      "<div class=small><b>" + esc(p.name) + "</b><br><span class=score>Grade " + photoGrade(p) + " · Score " + p.score + "/100</span> · " +
+      p.megapixels + "MP<br>Sharp " + p.sharpness + " · Bright " + p.brightness + "<br>" + esc(p.reason) +
+      "</div></div>").join("") + "</div>").join("") +
+    (skipped.length ? "<h2>Skipped</h2>" + skipped.map(s =>
+      "<div class=small>" + esc(s.name) + " — " + esc(s.reason) + "</div>").join("") : "");
+  document.querySelectorAll(".card").forEach(card => {
+    card.onclick = () => openEditor(photos.find(p => p.name === card.dataset.name));
+  });
+}
+
+/* ---------- writing sorted copies ---------- */
+async function uniqueHandle(dir, name) {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
+  let candidate = name, n = 1;
+  while (true) {
+    try { await dir.getFileHandle(candidate); candidate = stem + "_" + (n++) + ext; }
+    catch (e) { return dir.getFileHandle(candidate, { create: true }); }
+  }
+}
+async function writeToDest(category, name, blob) {
+  const dir = await destHandle.getDirectoryHandle(category, { create: true });
+  const fh = await uniqueHandle(dir, name);
+  const writable = await fh.createWritable();
+  await writable.write(blob); await writable.close();
+}
+
+$("sortBtn").onclick = async () => {
+  if (destHandle) {
+    if (!confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
+                 destHandle.name + "? Originals stay untouched.")) return;
+    let done = 0;
+    for (const p of photos) {
+      status("Copying… " + (++done) + " / " + photos.length);
+      await writeToDest(p.category, safeName(p.name), p.file);
+    }
+    status("Done — copied " + photos.length + " photos into " + destHandle.name + ". Originals untouched.");
+    { const c = counts(); trackUsage("sort", { total: photos.length, good: c.good,
+        duplicates: c.duplicates, review: c.review }); }
+  } else {
+    status("Building ZIP…");
+    const entries = [];
+    for (const p of photos) entries.push({ path: p.category + "/" + safeName(p.name), blob: p.file });
+    downloadBlob(await makeZip(entries), "photo-sorter-sorted.zip");
+    status("Downloaded photo-sorter-sorted.zip with good/ duplicates/ review/ inside.");
+    trackUsage("zip_download", { total: photos.length });
+  }
+};
+
+function downloadBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = safeName(name); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* Minimal ZIP (store, no compression) so fallback needs no library. */
+const CRC_TABLE = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; }
+  return t;
+})();
+function crc32(bytes) {
+  let c = -1;
+  for (let i = 0; i < bytes.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 0xFF];
+  return (c ^ -1) >>> 0;
+}
+async function makeZip(entries) {
+  const enc = new TextEncoder(), chunks = [], central = [];
+  let offset = 0;
+  const seen = {};
+  for (const e of entries) {
+    let path = e.path;
+    if (seen[path]) { const d = path.lastIndexOf("."); path = path.slice(0, d) + "_" + (seen[e.path]++) + path.slice(d); }
+    else seen[path] = 1;
+    const data = new Uint8Array(await e.blob.arrayBuffer());
+    const nameBytes = enc.encode(path), crc = crc32(data);
+    const head = new DataView(new ArrayBuffer(30));
+    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true);
+    head.setUint32(14, crc, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
+    head.setUint16(26, nameBytes.length, true);
+    chunks.push(new Uint8Array(head.buffer), nameBytes, data);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
+    cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const centralSize = central.reduce((a, c) => a + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+
+/* ---------- pro editing ---------- */
+const CURVES = {
+  linear: [[0,0],[64,64],[128,128],[192,192],[255,255]],
+  medium: [[0,8],[64,52],[128,128],[192,204],[255,247]],
+  strong: [[0,16],[64,38],[128,128],[192,218],[255,240]],
+};
+const SPLIT_TONES = {
+  "none": null,
+  "teal-orange": { shadow: [0,60,70], highlight: [70,35,0] },
+  "warm-film": { shadow: [35,18,0], highlight: [60,42,12] },
+  "cool-mood": { shadow: [0,22,55], highlight: [18,28,45] },
+  "sepia": { shadow: [45,28,8], highlight: [62,45,20] },
+};
+const HSL_BANDS = [["red",0],["orange",30],["yellow",60],["green",120],["blue",220]];
+function defaultSettings() {
+  const hsl = {}; HSL_BANDS.forEach(([k]) => hsl[k] = { hue: 0, sat: 0, lum: 0 });
+  return { exposure: 0, brightness: 100, contrast: 100, highlights: 0, shadows: 0,
+    whites: 0, blacks: 0, clarity: 0, texture: 0, dehaze: 0,
+    vibrance: 0, saturation: 100, temperature: 0, tint: 0,
+    sharpness: 0, sharpenRadius: 1, noise: 0, vignette: 0, grain: 0,
+    straighten: 0, crop: "original", curve: "linear",
+    curvePoints: CURVES.linear.map(p => [...p]), split: "none", hsl };
+}
+function autoSettings(photo) {
+  const s = defaultSettings();
+  s.brightness = Math.max(85, Math.min(135, Math.round(100 * 128 / Math.max(30, photo.brightness))));
+  s.contrast = 112; s.saturation = 112; s.vibrance = 14; s.sharpness = 35;
+  s.clarity = 12; s.temperature = 6;
+  return s;
+}
+function applyPatch(s, patch) {
+  const out = JSON.parse(JSON.stringify(s));
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "curve") { out.curve = v; out.curvePoints = CURVES[v].map(p => [...p]); }
+    else if (k === "hsl") { for (const b in v) Object.assign(out.hsl[b], v[b]); }
+    else out[k] = v;
+  }
+  return out;
+}
+const PRESETS = {
+  "Portrait": { vibrance: 10, saturation: 96, clarity: -8, texture: -10, shadows: 18, highlights: -18, temperature: 6, sharpness: 25, vignette: 14 },
+  "Landscape Vivid": { vibrance: 38, saturation: 112, clarity: 28, texture: 18, dehaze: 22, contrast: 112, curve: "medium", hsl: { green: { sat: 22 }, blue: { sat: 26, lum: -8 } }, sharpness: 40 },
+  "Golden Hour": { temperature: 26, tint: 6, vibrance: 22, highlights: -22, shadows: 14, split: "warm-film", vignette: 20, hsl: { orange: { sat: 24 }, yellow: { sat: 14 } } },
+  "Moody": { exposure: -0.35, contrast: 118, saturation: 82, clarity: 22, blacks: -18, vignette: 42, split: "cool-mood", curve: "strong" },
+  "B&W Pro": { saturation: 0, vibrance: 0, contrast: 122, clarity: 30, texture: 16, curve: "strong", grain: 16, vignette: 26, sharpness: 42 },
+  "Wedding Soft": { exposure: 0.18, highlights: -26, shadows: 24, contrast: 94, saturation: 94, vibrance: 10, clarity: -10, temperature: 8, split: "warm-film" },
+  "Street": { contrast: 120, clarity: 36, texture: 26, saturation: 88, dehaze: 16, grain: 24, vignette: 32, curve: "strong", sharpness: 48 },
+};
+
+function curveLUT(points) {
+  const lut = new Uint8ClampedArray(256);
+  for (let x = 0; x < 256; x++) {
+    let i = 0; while (i < points.length - 2 && x > points[i+1][0]) i++;
+    const [x0,y0] = points[i], [x1,y1] = points[i+1];
+    const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);
+    const smooth = t * t * (3 - 2 * t);
+    lut[x] = y0 + (y1 - y0) * smooth;
+  }
+  return lut;
+}
+function rgbToHsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0;const l=(mx+mn)/2;
+  if(mx!==mn){const d=mx-mn;h=mx===r?((g-b)/d+(g<b?6:0)):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}
+  const sat=mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1)||1); return [h,sat,l];}
+function hslToRgb(h,s,l){h=((h%360)+360)%360/360;const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;
+  const f=t=>{t=((t%1)+1)%1;return t<1/6?p+(q-p)*6*t:t<1/2?q:t<2/3?p+(q-p)*(2/3-t)*6:p;};
+  return s===0?[l*255,l*255,l*255]:[f(h+1/3)*255,f(h)*255,f(h-1/3)*255];}
+
+function cropDims(w, h, crop) {
+  if (crop === "original") return [w, h];
+  const [a,b] = crop.split(":").map(Number), target = a/b;
+  return w/h > target ? [Math.round(h*target), h] : [w, Math.round(w/target)];
+}
+function renderEdited(bitmap, s, maxDim) {
+  let [cw, ch] = cropDims(bitmap.width, bitmap.height, s.crop || "original");
+  const scale = Math.min(1, maxDim / Math.max(cw, ch));
+  const w = Math.max(2, Math.round(cw*scale)), h = Math.max(2, Math.round(ch*scale));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  const exposureFactor = Math.pow(2, s.exposure || 0);
+  ctx.filter = "brightness(" + Math.round(s.brightness*exposureFactor) + "%) contrast(" +
+    Math.round(s.contrast + (s.dehaze||0)*0.25) + "%) saturate(" + s.saturation + "%)";
+  // straighten + crop: rotate about centre, scale to cover cropped frame
+  const ang = (s.straighten || 0) * Math.PI/180;
+  const cover = Math.max(w/bitmap.width, h/bitmap.height) * (1 + Math.abs(Math.sin(ang))*0.6);
+  ctx.save(); ctx.translate(w/2, h/2); ctx.rotate(ang);
+  ctx.drawImage(bitmap, -bitmap.width*cover/2, -bitmap.height*cover/2, bitmap.width*cover, bitmap.height*cover);
+  ctx.restore(); ctx.filter = "none";
+
+  // blurred copy for clarity/texture/noise (local-contrast approximations)
+  let blurData = null, blurSmall = null;
+  if (s.clarity || s.texture || s.noise) {
+    const mkBlur = radius => {
+      const bc = document.createElement("canvas"); bc.width = w; bc.height = h;
+      const bctx = bc.getContext("2d", { willReadFrequently: true });
+      bctx.filter = "blur(" + radius + "px)"; bctx.drawImage(c, 0, 0);
+      return bctx.getImageData(0,0,w,h).data;
+    };
+    if (s.clarity || s.noise) blurData = mkBlur(Math.max(2, Math.round(w/180)));
+    if (s.texture) blurSmall = mkBlur(1.5);
+  }
+  const img = ctx.getImageData(0,0,w,h), d = img.data;
+  const lut = curveLUT(s.curvePoints || CURVES.linear);
+  const split = SPLIT_TONES[s.split || "none"];
+  const hslActive = HSL_BANDS.some(([k]) => s.hsl && (s.hsl[k].hue || s.hsl[k].sat || s.hsl[k].lum));
+  let seed = 42; const rand = () => (seed = (seed*1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], g = d[i+1], b = d[i+2];
+    if (blurData && s.noise) { const t = s.noise/100*0.75;
+      r += (blurData[i]-r)*t; g += (blurData[i+1]-g)*t; b += (blurData[i+2]-b)*t; }
+    if (blurData && s.clarity) { const t = s.clarity/100*0.55;
+      r += (r-blurData[i])*t; g += (g-blurData[i+1])*t; b += (b-blurData[i+2])*t; }
+    if (blurSmall && s.texture) { const t = s.texture/100*0.5;
+      r += (r-blurSmall[i])*t; g += (g-blurSmall[i+1])*t; b += (b-blurSmall[i+2])*t; }
+    // temperature / tint
+    r += s.temperature; b -= s.temperature; g -= (s.tint||0)*0.7; r += (s.tint||0)*0.35; b += (s.tint||0)*0.35;
+    // vibrance: boost muted colours more than already-saturated ones
+    if (s.vibrance) {
+      const mx = Math.max(r,g,b), avg = (r+g+b)/3, amt = (s.vibrance/100) * (1 - (mx-avg)/160);
+      r += (r-avg)*amt; g += (g-avg)*amt; b += (b-avg)*amt;
+    }
+    // dehaze approx: deepen blacks + saturation in washed areas
+    if (s.dehaze) { const t = s.dehaze/100;
+      r = r*(1+0.18*t) - 14*t; g = g*(1+0.18*t) - 14*t; b = b*(1+0.18*t) - 14*t; }
+    // tone regions by luminance weight
+    let lum = (0.299*r + 0.587*g + 0.114*b) / 255;
+    const hiW = lum*lum, shW = (1-lum)*(1-lum);
+    const toneShift = s.highlights*0.55*hiW + s.shadows*0.55*shW +
+      s.whites*0.45*Math.pow(lum,4) + s.blacks*0.45*Math.pow(1-lum,4);
+    r += toneShift; g += toneShift; b += toneShift;
+    // HSL colour mixer
+    if (hslActive) {
+      let [hh, ss, ll] = rgbToHsl(Math.max(0,Math.min(255,r)), Math.max(0,Math.min(255,g)), Math.max(0,Math.min(255,b)));
+      for (const [band, centre] of HSL_BANDS) {
+        let diff = Math.abs(hh - centre); if (diff > 180) diff = 360 - diff;
+        const weight = Math.max(0, 1 - diff/55) * Math.min(1, ss*2.2);
+        if (!weight) continue;
+        const adj = s.hsl[band];
+        hh += adj.hue * weight; ss = Math.max(0, Math.min(1, ss * (1 + adj.sat/100*weight)));
+        ll = Math.max(0, Math.min(1, ll + adj.lum/220*weight));
+      }
+      [r,g,b] = hslToRgb(hh, ss, ll);
+    }
+    r = lut[Math.max(0,Math.min(255,Math.round(r)))];
+    g = lut[Math.max(0,Math.min(255,Math.round(g)))];
+    b = lut[Math.max(0,Math.min(255,Math.round(b)))];
+    if (split) { lum = (0.299*r+0.587*g+0.114*b)/255;
+      r += split.shadow[0]*(1-lum)*0.35 + split.highlight[0]*lum*0.35;
+      g += split.shadow[1]*(1-lum)*0.35 + split.highlight[1]*lum*0.35;
+      b += split.shadow[2]*(1-lum)*0.35 + split.highlight[2]*lum*0.35; }
+    d[i] = r; d[i+1] = g; d[i+2] = b;
+  }
+  // sharpening (radius = kernel offset approx)
+  if (s.sharpness > 0) {
+    const amt = s.sharpness/100, off = Math.max(1, Math.round(s.sharpenRadius||1));
+    const src = new Uint8ClampedArray(d);
+    for (let y = off; y < h-off; y++) for (let x = off; x < w-off; x++) {
+      const i = (y*w+x)*4;
+      for (let ch = 0; ch < 3; ch++) {
+        const lap = src[i-w*off*4+ch]+src[i+w*off*4+ch]+src[i-off*4+ch]+src[i+off*4+ch]-4*src[i+ch];
+        d[i+ch] = Math.max(0, Math.min(255, src[i+ch] - amt*lap));
+      }
+    }
+  }
+  // vignette + grain
+  if (s.vignette || s.grain) {
+    const cx = w/2, cy = h/2, maxDist = Math.hypot(cx, cy);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y*w+x)*4;
+      if (s.vignette) { const t = Math.hypot(x-cx,y-cy)/maxDist;
+        const f = 1 - (s.vignette/100)*0.75*Math.pow(Math.max(0,t-0.35)/0.65, 2);
+        d[i]*=f; d[i+1]*=f; d[i+2]*=f; }
+      if (s.grain) { const gn = (rand()-0.5) * s.grain * 0.9; d[i]+=gn; d[i+1]+=gn; d[i+2]+=gn; }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+/* ----- editor UI ----- */
+const SLIDER_GROUPS = [
+  ["Basic", [
+    ["exposure","Exposure (EV)",-2,2,0.1],["brightness","Brightness",50,150,1],
+    ["contrast","Contrast",50,150,1],["highlights","Highlights",-100,100,1],
+    ["shadows","Shadows",-100,100,1],["whites","Whites",-100,100,1],
+    ["blacks","Blacks",-100,100,1],["clarity","Clarity",-100,100,1],
+    ["texture","Texture",-100,100,1],["dehaze","Dehaze",0,100,1],
+    ["vibrance","Vibrance",-100,100,1],["saturation","Saturation",0,200,1],
+    ["temperature","Temperature",-50,50,1],["tint","Tint",-50,50,1]]],
+  ["Detail", [
+    ["sharpness","Sharpening amount",0,100,1],["sharpenRadius","Sharpening radius",1,4,1],
+    ["noise","Noise reduction",0,100,1]]],
+  ["Effects & geometry", [
+    ["vignette","Vignette",0,100,1],["grain","Grain",0,100,1],
+    ["straighten","Straighten / rotate (°)",-15,15,0.5]]],
+];
+let editorBitmap = null;
+async function openEditor(photo) {
+  if (!photo) return;
+  editing = photo; editSettings = defaultSettings();
+  $("editorTitle").textContent = "Edit — " + photo.name;
+  editorBitmap = await createImageBitmap(photo.file);
+  buildPresets(); buildRecommendations(); buildSliders(); buildHslSliders();
+  $("cropSelect").value = "original"; $("splitSelect").value = "none";
+  drawEditor(); drawCurve();
+  $("editor").classList.add("open");
+  trackUsage("edit_open", { grade: photoGrade(photo) });
+}
+function buildPresets() {
+  $("presetRow").innerHTML = Object.keys(PRESETS).map(name =>
+    '<button type="button" data-preset="' + esc(name) + '">' + esc(name) + "</button>").join("");
+  $("presetRow").querySelectorAll("button").forEach(btn => btn.onclick = () => {
+    editSettings = applyPatch(defaultSettings(), PRESETS[btn.dataset.preset]);
+    syncEditor(); status("Preset applied: " + btn.dataset.preset);
+    trackUsage("preset_applied", { preset: btn.dataset.preset });
+  });
+}
+function buildRecommendations() {
+  const recs = recommendations(editing);
+  $("recommendations").innerHTML =
+    '<span class="grade">Grade ' + photoGrade(editing) + "</span> · Score " + editing.score +
+    "/100 · Suggested preset: <b>" + bestPreset(editing) + "</b>" +
+    "<ul>" + recs.map((r,i) => "<li>" + esc(r.text) +
+      (r.patch ? '<button type="button" data-rec="' + i + '">Apply</button>' : "") + "</li>").join("") + "</ul>";
+  $("recommendations").querySelectorAll("button[data-rec]").forEach(btn => btn.onclick = () => {
+    editSettings = applyPatch(editSettings, recs[Number(btn.dataset.rec)].patch); syncEditor();
+    trackUsage("recommendation_applied", { count: 1 });
+  });
+}
+function sliderHTML(key,label,min,max,step) {
+  return '<label>' + label + ' <output id="out-' + key + '">' + editSettings[key] + "</output>" +
+    '<input type="range" id="sl-' + key + '" min="' + min + '" max="' + max + '" step="' + step +
+    '" value="' + editSettings[key] + '"></label>';
+}
+function buildSliders() {
+  $("sliderGroups").innerHTML = SLIDER_GROUPS.map(([title, sliders], gi) =>
+    "<details" + (gi === 0 ? " open" : "") + "><summary>" + title + "</summary><div class=sliders>" +
+    sliders.map(s => sliderHTML(...s)).join("") + "</div></details>").join("") +
+    '<details><summary>HSL colour mixer</summary><div class=sliders id="hslSliders"></div></details>';
+  SLIDER_GROUPS.flatMap(g => g[1]).forEach(([key]) => {
+    $("sl-" + key).oninput = e => { editSettings[key] = Number(e.target.value);
+      $("out-" + key).textContent = e.target.value; drawEditor(); };
+    $("sl-" + key).onchange = () => trackTool(key);
+  });
+}
+function buildHslSliders() {
+  $("hslSliders").innerHTML = HSL_BANDS.map(([band]) =>
+    ["hue","sat","lum"].map(kind =>
+      '<label style="text-transform:capitalize">' + band + " " + kind +
+      ' <output id="out-hsl-' + band + "-" + kind + '">0</output>' +
+      '<input type="range" id="sl-hsl-' + band + "-" + kind + '" min="-100" max="100" value="0"></label>').join("")
+  ).join("");
+  HSL_BANDS.forEach(([band]) => ["hue","sat","lum"].forEach(kind => {
+    $("sl-hsl-" + band + "-" + kind).oninput = e => {
+      editSettings.hsl[band][kind] = Number(e.target.value);
+      $("out-hsl-" + band + "-" + kind).textContent = e.target.value; drawEditor();
+    };
+    $("sl-hsl-" + band + "-" + kind).onchange = () => trackTool("hsl_" + band + "_" + kind);
+  }));
+}
+function syncEditor() {
+  SLIDER_GROUPS.flatMap(g => g[1]).forEach(([key]) => {
+    const el = $("sl-" + key); if (el) { el.value = editSettings[key]; $("out-" + key).textContent = editSettings[key]; }
+  });
+  HSL_BANDS.forEach(([band]) => ["hue","sat","lum"].forEach(kind => {
+    const el = $("sl-hsl-" + band + "-" + kind);
+    if (el) { el.value = editSettings.hsl[band][kind]; $("out-hsl-" + band + "-" + kind).textContent = editSettings.hsl[band][kind]; }
+  }));
+  $("cropSelect").value = editSettings.crop; $("splitSelect").value = editSettings.split;
+  drawEditor(); drawCurve();
+}
+function drawEditor() {
+  const before = renderEdited(editorBitmap, defaultSettings(), 1100);
+  const after = renderEdited(editorBitmap, editSettings, 1100);
+  for (const [id, src] of [["beforeCanvas", before], ["afterCanvas", after]]) {
+    const c = $(id); c.width = src.width; c.height = src.height;
+    c.getContext("2d").drawImage(src, 0, 0);
+  }
+  updateCompare();
+}
+function updateCompare() {
+  $("afterWrap").style.clipPath = "inset(0 0 0 " + Number($("compareRange").value) + "%)";
+}
+$("compareRange").oninput = updateCompare;
+$("cropSelect").onchange = e => { editSettings.crop = e.target.value; drawEditor(); trackTool("crop"); };
+$("splitSelect").onchange = e => { editSettings.split = e.target.value; drawEditor(); trackTool("split_toning"); };
+$("thirdsToggle").onchange = e => { $("thirds").style.display = e.target.checked ? "block" : "none"; };
+document.querySelectorAll("button[data-curve]").forEach(btn => btn.onclick = () => {
+  editSettings = applyPatch(editSettings, { curve: btn.dataset.curve }); drawEditor(); drawCurve();
+  trackTool("tone_curve");
+});
+/* draggable tone-curve points */
+function drawCurve() {
+  const c = $("curveCanvas"), ctx = c.getContext("2d"), S = c.width;
+  ctx.clearRect(0,0,S,S);
+  ctx.strokeStyle = "#333";
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(S*i/4,0); ctx.lineTo(S*i/4,S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,S*i/4); ctx.lineTo(S,S*i/4); ctx.stroke(); }
+  const lut = curveLUT(editSettings.curvePoints);
+  ctx.strokeStyle = "#8fc1ff"; ctx.lineWidth = 2; ctx.beginPath();
+  for (let x = 0; x < 256; x++) { const px = x/255*S, py = S - lut[x]/255*S;
+    x === 0 ? ctx.moveTo(px,py) : ctx.lineTo(px,py); }
+  ctx.stroke(); ctx.lineWidth = 1;
+  ctx.fillStyle = "#fff";
+  editSettings.curvePoints.forEach(([x,y]) => { ctx.beginPath();
+    ctx.arc(x/255*S, S - y/255*S, 6, 0, 7); ctx.fill(); });
+}
+let dragPoint = -1;
+$("curveCanvas").addEventListener("pointerdown", e => {
+  const r = e.target.getBoundingClientRect(), S = r.width;
+  const mx = (e.clientX-r.left)/S*255, my = 255 - (e.clientY-r.top)/r.height*255;
+  dragPoint = editSettings.curvePoints.findIndex(([x,y]) => Math.hypot(x-mx,y-my) < 22);
+});
+$("curveCanvas").addEventListener("pointermove", e => {
+  if (dragPoint < 0) return;
+  const r = e.target.getBoundingClientRect();
+  const pts = editSettings.curvePoints;
+  const minX = dragPoint === 0 ? 0 : pts[dragPoint-1][0] + 8;
+  const maxX = dragPoint === pts.length-1 ? 255 : pts[dragPoint+1][0] - 8;
+  pts[dragPoint][0] = Math.max(minX, Math.min(maxX, (e.clientX-r.left)/r.width*255));
+  pts[dragPoint][1] = Math.max(0, Math.min(255, 255 - (e.clientY-r.top)/r.height*255));
+  editSettings.curve = "custom"; drawCurve(); drawEditor();
+});
+window.addEventListener("pointerup", () => dragPoint = -1);
+
+$("autoBtn").onclick = () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); };
+$("applyRecsBtn").onclick = () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); };
+$("resetBtn").onclick = () => { editSettings = defaultSettings(); syncEditor(); };
+$("closeEditorBtn").onclick = () => $("editor").classList.remove("open");
+
+function editedName(name) {
+  const d = name.lastIndexOf(".");
+  return (d > 0 ? name.slice(0, d) : name) + "_edited.jpg";
+}
+async function saveEdited(photo, settings) {
+  const bitmap = await createImageBitmap(photo.file);
+  const canvas = renderEdited(bitmap, settings, 4000);
+  bitmap.close && bitmap.close();
+  const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.92));
+  if (destHandle) await writeToDest("edited", safeName(editedName(photo.name)), blob);
+  else downloadBlob(blob, editedName(photo.name));
+}
+$("saveEditBtn").onclick = async () => {
+  await saveEdited(editing, editSettings);
+  status("Saved edited copy of " + editing.name + (destHandle ? " into edited/." : " (downloaded)."));
+  trackUsage("export_edited", { count: 1 });
+  $("editor").classList.remove("open");
+};
+$("batchBtn").onclick = async () => {
+  const good = photos.filter(p => p.category === "good");
+  if (!confirm("Auto-fix " + good.length + " good photos using each photo's recommendations, saving copies to " +
+               (destHandle ? "edited/ in " + destHandle.name : "downloads") + "? Originals untouched.")) return;
+  let done = 0;
+  for (const p of good) { status("Auto-fixing… " + (++done) + " / " + good.length + " — " + p.name);
+    await saveEdited(p, recommendedSettings(p)); }
+  status("Done — " + good.length + " auto-fixed copies saved. Originals untouched.");
+  trackUsage("batch_autofix", { count: good.length });
+};
+

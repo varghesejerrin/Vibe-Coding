@@ -79,3 +79,6 @@ Spark (free): email/password auth free, Firestore 1 GiB storage and
 50k reads / 20k writes per day — far more than this tool needs early on.
 No card required. The Firebase web `apiKey` in `firebase-config.js` is not a
 secret; security is enforced by the Firestore rules above.
+
+
+Admin note: sign up with the admin email, click the verification link Firebase emails you, then log in again — admin access requires a verified email (prevents someone else claiming the admin address).

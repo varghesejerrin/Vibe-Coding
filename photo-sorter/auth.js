@@ -32,8 +32,12 @@
     }
   }
 
-  function isAdminEmail(email) {
-    return !!email && adminEmails.indexOf(String(email).toLowerCase()) !== -1;
+  /* Admin requires a VERIFIED email: otherwise anyone could sign up with
+   * the admin's email address before the real admin does and claim admin.
+   * Firestore rules enforce the same check server-side. */
+  function isAdminUser(user) {
+    return !!user && user.emailVerified &&
+      adminEmails.indexOf(String(user.email || "").toLowerCase()) !== -1;
   }
   function notify() {
     listeners.forEach(function (fn) {
@@ -46,7 +50,7 @@
     var ref = db.collection("users").doc(user.uid);
     return ref.get().then(function (snap) {
       var existing = snap.exists ? snap.data() : null;
-      var role = isAdminEmail(user.email) ? "admin"
+      var role = isAdminUser(user) ? "admin"
         : (existing && existing.role === "admin" ? "admin" : "user");
       var data = {
         email: user.email,
@@ -57,18 +61,26 @@
       return ref.set(data, { merge: true }).then(function () { return role; });
     }).catch(function (e) {
       console.warn("users doc upsert failed:", e);
-      return isAdminEmail(user.email) ? "admin" : "user";
+      return isAdminUser(user) ? "admin" : "user";
     });
   }
 
+  var ALLOWED_EVENTS = ["login","signup","scan","sort","edit_open","tool_used",
+    "preset_applied","recommendation_applied","auto_enhance","batch_autofix",
+    "export_edited","zip_download"];
+  var eventCount = 0, MAX_EVENTS_PER_SESSION = 300;
   /* Log a usage event. metadata = counts / feature names only. */
   function track(eventType, metadata) {
     if (!configured || !db || !currentUser) return;
+    if (ALLOWED_EVENTS.indexOf(eventType) === -1) return;
+    if (++eventCount > MAX_EVENTS_PER_SESSION) return;
     var clean = {};
-    Object.keys(metadata || {}).forEach(function (k) {
+    Object.keys(metadata || {}).slice(0, 8).forEach(function (k) {
+      if (!/^[a-z_]{1,30}$/.test(k)) return;
       var v = metadata[k];
-      if (typeof v === "number" || typeof v === "boolean") clean[k] = v;
-      else if (typeof v === "string" && v.length <= 60) clean[k] = v;
+      if (typeof v === "number" && isFinite(v)) clean[k] = v;
+      else if (typeof v === "boolean") clean[k] = v;
+      else if (typeof v === "string") clean[k] = v.replace(/[<>"']/g, "").slice(0, 60);
     });
     db.collection("usage_events").add({
       type: eventType,
@@ -111,6 +123,7 @@
     signUp: function (email, password) {
       return auth.createUserWithEmailAndPassword(email, password).then(function (cred) {
         currentUser = cred.user;
+        if (cred.user.sendEmailVerification) cred.user.sendEmailVerification().catch(function () {});
         return upsertUserDoc(cred.user).then(function (role) {
           currentRole = role; track("signup", {}); notify(); return cred.user;
         });
