@@ -35,7 +35,7 @@
           <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
         </div></div>
     </nav>
-    <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
+    <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html#login" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
   </div></header>
 
 <main id="top" class="page-layout">
@@ -82,7 +82,7 @@
       <div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this
       computer, login is disabled, and no usage data is sent anywhere. See SETUP_FIREBASE.md to connect.</div>
 
-      <div id="loginBox" class="card login-card reveal">
+      <div id="loginBox" class="card login-card reveal"><span id="login" class="login-anchor" aria-hidden="true"></span>
         <div class="login-tabs" role="tablist" aria-label="Login type">
           <button id="userTabBtn" class="login-tab active" type="button" role="tab" aria-selected="true" aria-controls="userLoginPanel">User</button>
           <button id="adminTabBtn" class="login-tab" type="button" role="tab" aria-selected="false" aria-controls="adminLoginPanel">Admin</button>
@@ -109,6 +109,13 @@
           </div>
         </div>
         <p id="authMsg" role="status"></p>
+      </div>
+
+      <div id="loggedInBox" class="card login-card reveal" style="display:none">
+        <h3 id="loggedInTitle">You're logged in</h3>
+        <p class="card-sub" id="loggedInMsg">Choose where to go next — nothing opens automatically.</p>
+        <div class="actions"><a class="btn btn-primary" href="sort.html">Go to Sort</a>
+        <a class="btn btn-secondary" href="editor.html">Open Editor</a></div>
       </div>
 
       <div class="card side-card reveal">

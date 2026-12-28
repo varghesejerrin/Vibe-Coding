@@ -198,8 +198,8 @@
   var adminBtn = document.getElementById("adminTabBtn");
   var userPanel = document.getElementById("userLoginPanel");
   var adminPanel = document.getElementById("adminLoginPanel");
-  if (!userBtn || !adminBtn || !userPanel || !adminPanel) return;
   function showTab(admin) {
+    if (!userBtn || !adminBtn || !userPanel || !adminPanel) return;
     userBtn.classList.toggle("active", !admin);
     adminBtn.classList.toggle("active", admin);
     userBtn.setAttribute("aria-selected", String(!admin));
@@ -209,7 +209,33 @@
     var msg = document.getElementById("authMsg");
     if (msg) msg.textContent = "";
   }
-  userBtn.addEventListener("click", function () { showTab(false); });
-  adminBtn.addEventListener("click", function () { showTab(true); });
+  if (userBtn) userBtn.addEventListener("click", function () { showTab(false); });
+  if (adminBtn) adminBtn.addEventListener("click", function () { showTab(true); });
   if (window.location.hash === "#admin") showTab(true);
+
+  /* ----- Log in nav button: always land on the login form -----
+   * href is index.html#login on every page. On Home itself the browser
+   * only changes the hash, so scroll + focus explicitly; arriving from
+   * Sort/Editor/Admin with #login does the same. Never opens Sort or
+   * a folder picker. */
+  function goToLogin(e) {
+    var box = document.getElementById("loginBox");
+    /* Only intercept on Home (has the user login form). On Sort/Editor/
+     * Admin, follow href to index.html#login. */
+    if (!box || !document.getElementById("authEmail")) return;
+    if (e) e.preventDefault();
+    showTab(false);
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    var email = document.getElementById("authEmail");
+    if (email) window.setTimeout(function () { email.focus({ preventScroll: true }); }, 350);
+    if (window.location.hash !== "#login") {
+      history.replaceState(null, "", "#login");
+    }
+  }
+  var loginNavBtn = document.getElementById("loginNavBtn");
+  if (loginNavBtn) loginNavBtn.addEventListener("click", goToLogin);
+  if (window.location.hash === "#login") {
+    /* Wait a tick so auth state can show/hide the card first. */
+    window.setTimeout(function () { goToLogin(null); }, 60);
+  }
 })();
