@@ -77,6 +77,12 @@ if (window.PSAuth) {
       }
       show("loginBox","block"); show("loggedInBox","none");
       show("loginPrompt","none");
+      /* Arriving via index.html#login: focus only once the card is
+       * actually visible (design.js runs before auth resolves). */
+      if (window.location.hash === "#login" && $("authEmail")) {
+        $("loginBox").scrollIntoView({ block: "center" });
+        $("authEmail").focus({ preventScroll: true });
+      }
       show("logoutBtn","none"); document.querySelectorAll(".admin-nav-link").forEach(el => el.remove());
       setToolEnabled(false);
     }
