@@ -140,6 +140,51 @@
         });
       });
     },
+    signInWithGoogle: function () {
+      if (!configured || !auth) {
+        return Promise.reject(new Error("Google sign-in is not connected yet."));
+      }
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return auth.signInWithPopup(provider).then(function (cred) {
+        currentUser = cred.user;
+        var isNew = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
+        return upsertUserDoc(cred.user).then(function (role) {
+          currentRole = role;
+          track(isNew ? "signup" : "login", { method: "google" });
+          notify();
+          return cred.user;
+        });
+      });
+    },
+    /* Same-email linking: Google hit an existing email/password account.
+     * Sign in with that password, then link the pending Google credential
+     * so both methods log into ONE account from then on. */
+    linkPendingGoogle: function (email, password, pendingCred) {
+      return auth.signInWithEmailAndPassword(email, password).then(function (cred) {
+        return cred.user.linkWithCredential(pendingCred).then(function (linked) {
+          currentUser = linked.user;
+          return upsertUserDoc(linked.user).then(function (role) {
+            currentRole = role; track("login", { method: "google_linked" }); notify();
+            return linked.user;
+          });
+        });
+      });
+    },
+    /* Logged-in user links Google from Settings/Help area. */
+    linkGoogle: function () {
+      if (!currentUser) return Promise.reject(new Error("Log in first, then link Google."));
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return currentUser.linkWithPopup(provider).then(function (cred) {
+        currentUser = cred.user; notify(); return cred.user;
+      });
+    },
+    get googleLinked() {
+      return !!currentUser && (currentUser.providerData || []).some(function (p) {
+        return p && p.providerId === "google.com";
+      });
+    },
     signOut: function () { return auth ? auth.signOut() : Promise.resolve(); },
     resetPassword: function (email) { return auth.sendPasswordResetEmail(email); }
   };

@@ -30,8 +30,24 @@ merge PR #2, sign up as admin first. Steps below kept for reference.
 
 1. Left menu → **Build → Authentication → Get started**.
 2. **Sign-in method → Email/Password → Enable → Save.**
-3. (Optional) Settings → Authorized domains: `varghesejerrin.github.io`
-   is not needed for email/password, but add it if Firebase asks.
+3. Settings → Authorized domains: add `varghesejerrin.github.io`
+   (required for Google sign-in; harmless for email/password).
+
+### Enable Google sign-in (Continue with Google button)
+
+The button is in the code, but it will show a friendly "not enabled yet"
+message until this one-time console step is done:
+
+1. Firebase Console → project `photo-sorter-kjv` → **Build → Authentication**.
+2. **Sign-in method → Add new provider → Google → Enable.**
+3. Choose the project support email → **Save.**
+4. **Settings → Authorized domains → Add domain:**
+   `varghesejerrin.github.io` (and `localhost` for local testing if needed).
+
+No Apple sign-in: skipped by decision (needs a paid Apple Developer account).
+Email sign-up in the app requires 8+ characters with uppercase, lowercase
+and a number, typed twice to confirm; Firebase's own minimum is lower, the
+app check is stricter.
 
 ## 4. Create Firestore and publish the rules
 
