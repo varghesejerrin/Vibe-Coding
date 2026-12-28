@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pro photo editing tools and recommendations, privately in your browser."><title>Photo Sorter — Editor</title><link rel="stylesheet" href="photo-sorter.css"></head><body data-page="editor"><header class="nav"><div class="nav-inner">
+    <a class="brand" href="index.html" aria-label="Photo Sorter home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Photo Sorter</span></a>
+    <button id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
+    <nav class="nav-links" id="navLinks" aria-label="Pages">
+      <a class="nav-plain" href="index.html">Home</a>
+      <a class="nav-plain" href="sort.html">Sort</a>
+      <a class="nav-plain active" href="editor.html">Editor</a>
+      <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="featuresMenu">Features <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="dropdown" id="featuresMenu" role="menu" aria-label="Features">
+          <a role="menuitem" href="sort.html"><strong>Sort</strong><span>Good, duplicates and review — automatically</span></a>
+          <a role="menuitem" href="index.html#feature-duplicates"><strong>Duplicates</strong><span>Exact and near copies, best one kept</span></a>
+          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Enhance</strong><span>Pro editing tools for every keeper</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Recommendations</strong><span>Plain-English fixes, one click to apply</span></a>
+        </div></div>
+      <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="toolsMenu">Tools <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="dropdown" id="toolsMenu" role="menu" aria-label="Editing tools">
+          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Basic</strong><span>Exposure, contrast, clarity, colour</span></a>
+          <a role="menuitem" href="editor.html?section=hsl" data-editor-section="hsl"><strong>HSL</strong><span>Hue, saturation and luminance mixer</span></a>
+          <a role="menuitem" href="editor.html?section=curve" data-editor-section="curve"><strong>Tone Curve</strong><span>Draggable curve and contrast presets</span></a>
+          <a role="menuitem" href="editor.html?section=detail" data-editor-section="detail"><strong>Detail</strong><span>Sharpening and noise reduction</span></a>
+          <a role="menuitem" href="editor.html?section=effects" data-editor-section="effects"><strong>Effects</strong><span>Vignette, grain, straighten, crop</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
+        </div></div>
+    </nav>
+    <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
+  </div></header><main><div id="loginPrompt" class="card login-prompt" style="display:none"><h3>Log in to continue</h3><p class="card-sub">Login is shared across Photo Sorter pages. Your photos stay on your computer.</p><a class="btn btn-primary" href="index.html">Log in on Home</a></div><div class="warn card-note" id="localMode">Firebase not connected yet — local mode. The tool works on this computer and no usage data is sent.</div><section class="section"><div class="wrap"><p class="eyebrow reveal">Editor</p><h2 class="section-title reveal">Enhance. Beautifully.</h2>
+<div class="picker-grid"><div class="picker card"><span class="step">1</span><label>Photo</label><p class="card-sub">Click a photo on the Sort page, or open one here.</p><button id="openPhotoBtn" class="btn btn-primary" type="button">Open a photo…</button><span class="folder-name" id="photoName">none chosen</span><input id="photoFallback" type="file" accept="image/*" hidden></div>
+<div class="picker card"><span class="step">2</span><label>Destination folder</label><p class="card-sub">Edited copies go to edited/ inside it, or download if none chosen.</p><button id="dstBtn" class="btn btn-primary" type="button">Choose destination folder…</button><span class="folder-name" id="dstName">none chosen</span></div></div>
+<p id="status" role="status"></p></div></section><!-- Editor -->
+<div id="editor" class="open editor-page-panel" aria-label="Photo editor">
+  <div class="editor-box">
+    <div class="editor-head">
+      <h2 id="editorTitle">Edit photo</h2>
+      <button id="closeEditorBtn" class="btn btn-ghost btn-small" type="button">Back to Sort</button>
+    </div>
+    <div id="recommendations"></div>
+    <details class="editor-section" data-section="presets"><summary>Presets</summary>
+      <div class="section-body"><div class="preset-row" id="presetRow" aria-label="Presets"></div></div>
+    </details>
+    <div class="compare" id="compare">
+      <canvas id="beforeCanvas"></canvas>
+      <div class="after-wrap" id="afterWrap"><canvas id="afterCanvas"></canvas></div>
+      <div class="thirds" id="thirds" style="display:none"></div>
+      <span class="tag before">Before</span><span class="tag after">After</span>
+      <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison">
+    </div>
+    <div id="sliderGroups"></div>
+    <details class="editor-section" data-section="curve"><summary>Tone curve (drag the points)</summary>
+      <div class="section-body">
+      <div class="preset-row segmented">
+        <button type="button" data-curve="linear">Linear</button>
+        <button type="button" data-curve="medium">Medium contrast</button>
+        <button type="button" data-curve="strong">Strong contrast</button>
+      </div>
+      <canvas id="curveCanvas" width="260" height="260"></canvas>
+      </div>
+    </details>
+    <details class="editor-section" data-section="finish"><summary>Crop, split toning &amp; finish</summary>
+      <div class="section-body"><div class="sliders">
+        <label>Crop preset
+          <select id="cropSelect">
+            <option value="original">Original</option><option value="1:1">1:1 Square</option>
+            <option value="4:5">4:5 Portrait</option><option value="3:2">3:2 Classic</option>
+            <option value="16:9">16:9 Wide</option>
+          </select></label>
+        <label>Split toning
+          <select id="splitSelect">
+            <option value="none">None</option><option value="teal-orange">Teal &amp; Orange</option>
+            <option value="warm-film">Warm Film</option><option value="cool-mood">Cool Mood</option>
+            <option value="sepia">Sepia</option>
+          </select></label>
+        <label class="toggle-label"><input type="checkbox" id="thirdsToggle"><span class="toggle" aria-hidden="true"></span> Rule-of-thirds overlay</label>
+      </div></div>
+    </details>
+    <div class="actions">
+      <button id="autoBtn" class="btn btn-primary" type="button">Auto Enhance</button>
+      <button id="applyRecsBtn" class="btn btn-secondary" type="button">Apply all recommendations</button>
+      <button id="editorResetBtn" class="btn btn-ghost" type="button">Reset</button>
+      <button id="saveEditBtn" class="btn btn-primary" type="button">Save edited copy</button>
+    </div>
+    <p class="small">Non-destructive: saving writes a new JPG into <b>edited/</b> in your destination folder
+    (or downloads it if no destination is chosen). The original is untouched.
+    Pro tools: exposure, highlights/shadows/whites/blacks, clarity/texture, dehaze, vibrance,
+    temperature/tint, HSL colour mixer, tone curve, split toning, vignette, grain, sharpening,
+    noise reduction, straighten, crop presets with rule-of-thirds, Lightroom-style presets,
+    and a recommendation tool that analyses each photo and suggests fixes.</p>
+  </div>
+</div>
+
+</main><footer class="footer"><div class="wrap footer-inner"><span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script><script src="auth.js"></script>
+<script src="main.js"></script><script src="design.js"></script></body></html>

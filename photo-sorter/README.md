@@ -14,7 +14,18 @@ dry-run preview first.
 ## 🌐 Live version (GitHub Pages) — recommended
 
 **https://varghesejerrin.github.io/Vibe-Coding/photo-sorter/**
-(live after PR #2 merges to `main`)
+
+### Pages
+
+| Page | URL | What |
+|---|---|---|
+| Home | `index.html` | Hero, features, login (User/Admin tabs) on the side |
+| Sort | `sort.html` | Source + destination folders, scan, good/duplicates/review, sort/ZIP, batch auto-fix |
+| Editor | `editor.html` | Pro tools, presets, recommendations, before/after, export. Clicking a photo on Sort hands it to Editor via IndexedDB (stays on device); or open a single photo directly |
+| Admin | `admin.html` | Usage monitoring. Hidden from users: no Admin link appears anywhere for non-admin/logged-out visitors — it only appears after a verified admin login. Direct URL is still blocked by Firestore rules + access-denied for non-admins |
+
+Login is shared across all pages (Firebase Auth). Sort/Editor show a login
+prompt linking Home when logged out.
 
 Open it in **Chrome or Edge** (folder access needs the File System Access API):
 
@@ -22,7 +33,7 @@ Open it in **Chrome or Edge** (folder access needs the File System Access API):
 2. **Choose destination folder** — below it; sorted copies go there.
 3. **Scan (preview)** — Good / Duplicates / Review grids with scores.
 4. **Sort** — copies into `good/ duplicates/ review/` in the destination.
-5. Click any photo to **edit** it, or **Auto-enhance all good photos**.
+5. Click any photo to **edit** it on the Editor page, or **Auto-enhance all good photos**.
 
 🔒 Photos never leave your computer — scanning, sorting and editing all happen
 in the browser tab. Nothing is uploaded.

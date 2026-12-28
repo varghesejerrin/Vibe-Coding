@@ -7,17 +7,17 @@ let loaded = false;
 PSAuth.onChange((user, role, configured) => {
   if (!configured) {
     $("localMode").style.display = "block";
-    $("loginBox").style.display = "none"; $("dash").style.display = "none";
+    $("loginBox").style.display = "none"; $("dash").style.display = "none"; $("who").textContent = "Local mode (no login)";
     return;
   }
   $("localMode").style.display = "none";
   if (!user) {
     $("loginBox").style.display = "block"; $("dash").style.display = "none";
     $("denied").style.display = "none"; $("logoutBtn").style.display = "none";
-    $("who").textContent = ""; return;
+    $("who").textContent = "Not logged in"; if($("authDot"))$("authDot").classList.remove("on"); if($("loginNavBtn"))$("loginNavBtn").style.display=""; return;
   }
   $("loginBox").style.display = "none"; $("logoutBtn").style.display = "";
-  $("who").textContent = " · " + user.email + (role ? " (" + role + ")" : "");
+  $("who").textContent = user.email; if($("authDot"))$("authDot").classList.add("on"); if($("loginNavBtn"))$("loginNavBtn").style.display="none"; if(role==="admin"&&!document.querySelector(".admin-badge")){const b=document.createElement("span");b.className="admin-badge";b.textContent="Admin";$("who").after(b);}
   if (role === "admin") {
     $("denied").style.display = "none"; $("dash").style.display = "block";
     if (!loaded) { loaded = true; loadDashboard(); }

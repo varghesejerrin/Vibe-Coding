@@ -317,3 +317,14 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 @media (prefers-reduced-motion:reduce){
   .dropdown,.section-body,.nav-chevron,.editor-box .editor-section>summary::after{transition:none}
 }
+
+/* ===== Multi-page ===== */
+.nav-plain.active{opacity:1;font-weight:600}
+.login-prompt{max-width:720px;margin:90px auto 20px;padding:28px}
+body[data-page="sort"] .login-prompt,body[data-page="editor"] .login-prompt{margin-top:76px}
+#editor.editor-page-panel{position:static;display:block;background:transparent;overflow:visible}
+#editor.editor-page-panel .editor-box{margin:8px auto 40px}
+
+.auth-dot{width:9px;height:9px;border-radius:50%;background:#a1a1a6;display:inline-block;flex:none}
+.auth-dot.on{background:#30d158;box-shadow:0 0 0 3px rgba(48,209,88,.22)}
+.admin-badge{background:#0071e3;color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
