@@ -558,6 +558,9 @@ const PRESETS = {
   "Moody": { exposure: -0.35, contrast: 118, saturation: 82, clarity: 22, blacks: -18, vignette: 42, split: "cool-mood", curve: "strong" },
   "B&W Pro": { saturation: 0, vibrance: 0, contrast: 122, clarity: 30, texture: 16, curve: "strong", grain: 16, vignette: 26, sharpness: 42 },
   "Wedding Soft": { exposure: 0.18, highlights: -26, shadows: 24, contrast: 94, saturation: 94, vibrance: 10, clarity: -10, temperature: 8, split: "warm-film" },
+  "Vivid Pop": { vibrance: 42, saturation: 118, contrast: 114, clarity: 20, sharpness: 38, curve: "medium" },
+  "Soft Matte": { contrast: 88, blacks: 22, highlights: -14, saturation: 90, vibrance: 8, grain: 10 },
+  "Mono Grain": { saturation: 0, contrast: 116, grain: 34, vignette: 30, clarity: 24 },
   "Street": { contrast: 120, clarity: 36, texture: 26, saturation: 88, dehaze: 16, grain: 24, vignette: 32, curve: "strong", sharpness: 48 },
 };
 
@@ -715,6 +718,7 @@ async function openEditor(photo) {
   $("editorTitle").textContent = "Edit — " + photo.name;
   editorBitmap = await createImageBitmap(photo.file);
   buildPresets(); buildRecommendations(); buildSliders(); buildHslSliders();
+  if (window.resetProEditor) resetProEditor();
   $("cropSelect").value = "original"; $("splitSelect").value = "none";
   drawEditor(); drawCurve();
   $("editor").classList.add("open");
@@ -788,7 +792,8 @@ function syncEditor() {
 }
 function drawEditor() {
   const before = renderEdited(editorBitmap, defaultSettings(), 1100);
-  const after = renderEdited(editorBitmap, editSettings, 1100);
+  let after = renderEdited(editorBitmap, editSettings, 1100);
+  if (window.applyProFeatures) after = applyProFeatures(after);
   for (const [id, src] of [["beforeCanvas", before], ["afterCanvas", after]]) {
     const c = $(id); c.width = src.width; c.height = src.height;
     c.getContext("2d").drawImage(src, 0, 0);
@@ -842,7 +847,7 @@ window.addEventListener("pointerup", () => dragPoint = -1);
 
 on("autoBtn", "onclick", () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); });
 on("applyRecsBtn", "onclick", () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); });
-on("editorResetBtn", "onclick", () => { editSettings = defaultSettings(); syncEditor(); });
+on("editorResetBtn", "onclick", () => { editSettings = defaultSettings(); if (window.resetProEditor) resetProEditor(); syncEditor(); });
 on("closeEditorBtn", "onclick", () => { window.location.href = "sort.html"; });
 
 function editedName(name) {
@@ -851,9 +856,14 @@ function editedName(name) {
 }
 async function saveEdited(photo, settings) {
   const bitmap = await createImageBitmap(photo.file);
-  const canvas = renderEdited(bitmap, settings, 4000);
+  let canvas = renderEdited(bitmap, settings, 4000);
   bitmap.close && bitmap.close();
-  const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.92));
+  let quality = 0.92;
+  if (photo === editing && window.applyProFeatures) {
+    canvas = proExportCanvas(applyProFeatures(canvas));
+    quality = proExportQuality();
+  }
+  const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", quality));
   if (destHandle) await writeToDest("edited", safeName(editedName(photo.name)), blob);
   else downloadBlob(blob, editedName(photo.name));
 }

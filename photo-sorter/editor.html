@@ -21,6 +21,9 @@
           <a role="menuitem" href="editor.html?section=curve" data-editor-section="curve"><strong>Tone Curve</strong><span>Draggable curve and contrast presets</span></a>
           <a role="menuitem" href="editor.html?section=detail" data-editor-section="detail"><strong>Detail</strong><span>Sharpening and noise reduction</span></a>
           <a role="menuitem" href="editor.html?section=effects" data-editor-section="effects"><strong>Effects</strong><span>Vignette, grain, straighten, crop</span></a>
+          <a role="menuitem" href="editor.html?section=layers" data-editor-section="layers"><strong>Layers &amp; Masks</strong><span>Layers, brush/gradient/radial masks, healing</span></a>
+          <a role="menuitem" href="editor.html?section=text" data-editor-section="text"><strong>Text &amp; Watermark</strong><span>Overlay text, watermark, flip, lens</span></a>
+          <a role="menuitem" href="editor.html?section=export" data-editor-section="export"><strong>Export</strong><span>Size presets and JPG quality</span></a>
           <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
         </div></div>
     </nav>
@@ -74,7 +77,84 @@
         <label class="toggle-label"><input type="checkbox" id="thirdsToggle"><span class="toggle" aria-hidden="true"></span> Rule-of-thirds overlay</label>
       </div></div>
     </details>
+
+    <details class="editor-section" data-section="layers"><summary>Layers</summary>
+      <div class="section-body"><div class="preset-row">
+        <button type="button" id="addDuplicateLayerBtn">Duplicate layer</button>
+        <button type="button" id="addBlankLayerBtn">Colour fill layer</button>
+        <button type="button" id="addAdjustLayerBtn">Adjustment layer</button>
+        <button type="button" id="flattenLayersBtn">Flatten</button>
+      </div><div id="layerList"></div>
+      <p class="small">Blend modes, opacity, visibility, reorder. Export flattens all layers. Adjustment layer = brighter/more saturated copy (approx).</p></div>
+    </details>
+    <details class="editor-section" data-section="masks"><summary>Masks, healing &amp; background blur</summary>
+      <div class="section-body">
+      <div class="preset-row" aria-label="Paint tools">
+        <button type="button" data-pro-tool="brush">Brush mask</button>
+        <button type="button" data-pro-tool="erase">Erase mask</button>
+        <button type="button" data-pro-tool="heal">Healing spot</button>
+        <button type="button" data-pro-tool="bgblur">Background blur brush</button>
+        <button type="button" data-pro-tool="text">Place text</button>
+      </div>
+      <div class="sliders">
+        <label>Mask exposure <output id="out-maskExposure">0</output><input type="range" id="maskExposure" min="-100" max="100" value="0"></label>
+        <label>Mask clarity <output id="out-maskClarity">0</output><input type="range" id="maskClarity" min="-100" max="100" value="0"></label>
+        <label>Mask saturation <output id="out-maskSaturation">0</output><input type="range" id="maskSaturation" min="-100" max="100" value="0"></label>
+        <label>Brush size <output id="out-brushSize">8</output><input type="range" id="brushSize" min="1" max="30" value="8"></label>
+        <label>Brush feather <output id="out-brushFeather">50</output><input type="range" id="brushFeather" min="0" max="100" value="50"></label>
+        <label>Healing size <output id="out-healSize">6</output><input type="range" id="healSize" min="1" max="25" value="6"></label>
+        <label>Background blur <output id="out-bgBlurAmount">0</output><input type="range" id="bgBlurAmount" min="0" max="60" value="0"></label>
+        <label>Blur mode <select id="bgBlurMode"><option value="radial">Radial (keep centre sharp)</option><option value="brush">Brush painted area</option></select></label>
+        <label class="toggle-label"><input type="checkbox" id="maskInvert"><span class="toggle" aria-hidden="true"></span> Invert mask</label>
+        <label class="toggle-label"><input type="checkbox" id="gradientOn"><span class="toggle" aria-hidden="true"></span> Gradient mask</label>
+        <label>Gradient angle <output id="out-gradientAngle">90</output><input type="range" id="gradientAngle" min="0" max="360" value="90"></label>
+        <label>Gradient position <output id="out-gradientPos">50</output><input type="range" id="gradientPos" min="0" max="100" value="50"></label>
+        <label class="toggle-label"><input type="checkbox" id="radialOn"><span class="toggle" aria-hidden="true"></span> Radial mask</label>
+        <label>Radial centre X <output id="out-radialX">50</output><input type="range" id="radialX" min="0" max="100" value="50"></label>
+        <label>Radial centre Y <output id="out-radialY">50</output><input type="range" id="radialY" min="0" max="100" value="50"></label>
+        <label>Radial radius <output id="out-radialR">35</output><input type="range" id="radialR" min="5" max="80" value="35"></label>
+      </div>
+      <div class="preset-row">
+        <button type="button" id="clearMaskBtn">Clear brush mask</button>
+        <button type="button" id="clearHealBtn">Clear healing</button>
+        <button type="button" id="clearBgBlurBtn">Clear blur brush</button>
+      </div>
+      <p class="small">Paint on the photo. Mask sliders apply only inside brush/gradient/radial mask. Healing clones a nearby patch (approx, best on skin/sky/plain areas).</p></div>
+    </details>
+    <details class="editor-section" data-section="text"><summary>Text, watermark, flip &amp; lens</summary>
+      <div class="section-body"><div class="sliders">
+        <label>Text overlay <input type="text" id="textValue" placeholder="Your text" maxlength="120"></label>
+        <label>Text size <output id="out-textSize">6</output><input type="range" id="textSize" min="2" max="20" step="0.5" value="6"></label>
+        <label>Text colour <input type="color" id="textColor" value="#ffffff"></label>
+        <label>Text X <output id="out-textX">50</output><input type="range" id="textX" min="0" max="100" value="50"></label>
+        <label>Text Y <output id="out-textY">88</output><input type="range" id="textY" min="0" max="100" value="88"></label>
+        <label>Text opacity <output id="out-textOpacity">100</output><input type="range" id="textOpacity" min="10" max="100" value="100"></label>
+        <label class="toggle-label"><input type="checkbox" id="textBold" checked><span class="toggle" aria-hidden="true"></span> Bold text</label>
+        <label>Watermark <input type="text" id="wmValue" placeholder="© Your Name" maxlength="80"></label>
+        <label>Watermark position <select id="wmPosition"><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="center">Centre</option></select></label>
+        <label>Watermark size <output id="out-wmSize">3.5</output><input type="range" id="wmSize" min="1.5" max="10" step="0.5" value="3.5"></label>
+        <label>Watermark opacity <output id="out-wmOpacity">55</output><input type="range" id="wmOpacity" min="10" max="100" value="55"></label>
+        <label>Watermark colour <input type="color" id="wmColor" value="#ffffff"></label>
+        <label class="toggle-label"><input type="checkbox" id="flipH"><span class="toggle" aria-hidden="true"></span> Flip horizontal</label>
+        <label class="toggle-label"><input type="checkbox" id="flipV"><span class="toggle" aria-hidden="true"></span> Flip vertical</label>
+        <label>Lens vignette correction <output id="out-lensRange">0</output><input type="range" id="lensRange" min="0" max="100" value="0"></label>
+      </div></div>
+    </details>
+    <details class="editor-section" data-section="export"><summary>Export</summary>
+      <div class="section-body"><div class="sliders">
+        <label>Export preset <select id="exportPreset">
+          <option value="original">Original size (up to 4000px)</option>
+          <option value="2048">2048px long edge</option>
+          <option value="1080">1080px long edge</option>
+          <option value="ig-square">Instagram 1:1 (1080×1080)</option>
+          <option value="ig-portrait">Instagram 4:5 (1080×1350)</option>
+        </select></label>
+        <label>JPG quality <output id="out-exportQuality">92</output><input type="range" id="exportQuality" min="50" max="100" value="92"></label>
+      </div><p class="small">Instagram presets centre-crop. All export processing is local; layers flatten on export.</p></div>
+    </details>
     <div class="actions">
+      <button id="undoBtn" class="btn btn-ghost" type="button" disabled>Undo</button>
+      <button id="redoBtn" class="btn btn-ghost" type="button" disabled>Redo</button>
       <button id="autoBtn" class="btn btn-primary" type="button">Auto Enhance</button>
       <button id="applyRecsBtn" class="btn btn-secondary" type="button">Apply all recommendations</button>
       <button id="editorResetBtn" class="btn btn-ghost" type="button">Reset</button>
@@ -93,4 +173,4 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script><script src="auth.js"></script>
-<script src="main.js"></script><script src="design.js"></script></body></html>
+<script src="main.js"></script><script src="pro-editor.js"></script><script src="design.js"></script></body></html>
