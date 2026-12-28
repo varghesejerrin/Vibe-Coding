@@ -88,7 +88,7 @@ if (window.PSAuth) {
     }
   });
   const authErr = e => { if ($("authMsg")) $("authMsg").textContent = (e && e.message) || String(e); };
-  /* Log in / Sign up small sub-tabs + single OK submit, so there is
+  /* Log in / Sign up small sub-tabs + single Submit button, so there is
    * only one action button and no confusion which to press. */
   let authMode = "login";
   const setAuthMode = mode => {

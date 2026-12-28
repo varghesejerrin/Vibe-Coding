@@ -805,7 +805,7 @@ body.tour-open{overflow:hidden}
 @media (max-width:640px){.preview-auto-row .auto-batch-btn{flex:1 1 140px;padding:11px 10px;font-size:14.5px}
   #autoEnhanceBtn{flex:1 1 100%;order:-1}}
 
-/* Log in / Sign up small sub-tabs inside the login block + OK submit */
+/* Log in / Sign up small sub-tabs inside the login block + Submit button */
 .login-subtabs{display:flex;background:rgba(120,120,128,.14);border-radius:10px;padding:2px;margin:0 0 20px;max-width:260px}
 .login-subtab{flex:1;border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;
   color:var(--muted);padding:6px 0;border-radius:8px;cursor:pointer;transition:background .25s,color .25s,box-shadow .25s}
@@ -815,3 +815,5 @@ body.tour-open{overflow:hidden}
 .auth-ok{width:100%;padding:14px 0;font-size:16px;font-weight:600;border-radius:999px}
 .auth-forgot{align-self:center;font-size:14px;padding:6px 10px}
 @media(max-width:760px){.login-subtabs{max-width:none}.auth-ok{padding:15px 0}}
+/* Ribbon stays behind the login card/tabs (visible around it, never over it) */
+body.auth-out .login-card,body.auth-pending .login-card{position:relative;z-index:1}
