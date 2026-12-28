@@ -172,3 +172,17 @@ Remaining steps for the owner (console/account level, cannot be done in code):
 2. **2FA** on the Google account that owns Firebase and on GitHub.
 3. Consider requiring **email verification for all users** before use, and
    review Firebase Auth quotas / Firestore usage alerts as users grow.
+
+## Logo
+
+Apple-style mark: gradient squircle (blue → purple → pink → orange, matching
+the login ribbon), stacked photo cards, aperture, green sort-check badge and
+a subtle ribbon swoosh.
+
+- `assets/logo.svg` — icon only (nav, login, About)
+- `assets/logo-primary.svg` — primary lockup, dark text (light backgrounds)
+- `assets/logo-dark.svg` — lockup, light text (dark backgrounds)
+- `assets/favicon.svg` — browser favicon (linked on every page)
+- PNG sizes generated locally (16–1024px, plus `favicon-32.png` and
+  `apple-touch-icon.png` 180px) — binary files are not pushed through the
+  GitHub connector; regenerate from `assets/logo.svg` as needed.

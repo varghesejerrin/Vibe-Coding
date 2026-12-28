@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" role="img" aria-label="Photo Sorter">
+  <title>Photo Sorter</title>
+  <defs>
+    <linearGradient id="ps-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0071e3"/><stop offset=".42" stop-color="#bf5af2"/>
+      <stop offset=".72" stop-color="#ff375f"/><stop offset="1" stop-color="#ff9f0a"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="30" fill="url(#ps-grad)"/>
+  <path d="M12 104 C42 88 78 114 108 94" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
+  <rect x="25" y="19" width="56" height="56" rx="13" fill="#fff" fill-opacity=".38" transform="rotate(-9 53 47)"/>
+  <rect x="32" y="35" width="56" height="56" rx="13" fill="#fff"/>
+  <circle cx="60" cy="63" r="17" fill="none" stroke="#1d1d1f" stroke-width="5.5"/>
+  <path d="M60 53.5 L68.2 58.25 L68.2 67.75 L60 72.5 L51.8 67.75 L51.8 58.25 Z" fill="none" stroke="#1d1d1f" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="60" cy="63" r="2.6" fill="url(#ps-grad)"/>
+  <circle cx="89" cy="90" r="17" fill="#30d158" stroke="#fff" stroke-width="5"/>
+  <path d="M81 90.5 L86.5 96 L97.5 84" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="142" y="62" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif" font-size="44" font-weight="700" letter-spacing="-1.5" fill="#f5f5f7">Photo Sorter</text>
+  <text x="144" y="92" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',sans-serif" font-size="19" letter-spacing="2.5" fill="#a1a1a6">SORTED. BEAUTIFULLY.</text>
+</svg>
