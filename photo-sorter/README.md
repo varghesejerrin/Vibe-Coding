@@ -22,6 +22,7 @@ dry-run preview first.
 | Home | `index.html` | Hero, features, login (User/Admin tabs) on the side |
 | Sort | `sort.html` | Source + destination folders, scan, good/duplicates/review, sort/ZIP, batch auto-fix |
 | Editor | `editor.html` | Pro tools, presets, recommendations, before/after, export. Clicking a photo on Sort hands it to Editor via IndexedDB (stays on device); or open a single photo directly |
+| About | `about.html` | KJV Holdings: AI agents for small businesses (setup + monthly), websites, consulting, Tesseract Photography (An Ashna Jerrin Production, coming soon), contact kjvholdingcompany@gmail.com. Login-gated like other pages |
 | Admin | `admin.html` | Usage monitoring. Hidden from users: no Admin link appears anywhere for non-admin/logged-out visitors — it only appears after a verified admin login. Direct URL is still blocked by Firestore rules + access-denied for non-admins |
 
 Login gate: logged out, Home shows only a minimal login page (name, tagline,
@@ -69,7 +70,7 @@ Click any photo to open the editor:
   ("Highlights clipped 8% — reduce highlights −48") each with a one-click **Apply**.
   **Apply all recommendations**, or **Auto-fix all good photos** in batch.
 - **Presets** — Portrait, Landscape Vivid, Golden Hour, Moody, B&W Pro,
-  Wedding Soft, Street.
+  Wedding Soft, Street, Vivid Pop, Soft Matte, Mono Grain.
 - **Basic** — exposure (EV), brightness, contrast, highlights, shadows, whites,
   blacks, clarity, texture, dehaze, vibrance, saturation, temperature, tint.
 - **HSL colour mixer** — hue/saturation/luminance for reds, oranges, yellows,
@@ -78,8 +79,29 @@ Click any photo to open the editor:
 - **Detail** — sharpening amount + radius, noise reduction.
 - **Effects & geometry** — split toning presets, vignette, grain,
   straighten/rotate, crop presets (1:1, 4:5, 3:2, 16:9) with rule-of-thirds overlay.
-- **Before/after** comparison slider; non-destructive save to `edited/`
-  (full resolution up to 4000px, JPG quality 92).
+- **Layers** — duplicate / colour-fill / adjustment layers with opacity,
+  blend modes (normal, multiply, screen, overlay, soft-light), visibility,
+  reorder and delete. Export flattens all layers into the JPG.
+- **Masks** — brush mask (size/feather/erase/invert), gradient mask and
+  radial mask; exposure/clarity/saturation apply only inside the mask.
+- **Healing spot** — paint over a blemish; a nearby patch is cloned over it
+  (approximation, best on skin/sky/plain areas — not AI inpainting).
+- **Background blur** — radial (centre stays sharp) or brush-painted blur.
+- **Text & watermark** — overlay text (size/colour/opacity/bold, sliders or
+  Place-text paint tool) and watermark (position/size/opacity/colour).
+- **Flip** horizontal/vertical and **lens vignette correction** (brightens
+  darkened corners).
+- **Export presets** — Original (up to 4000px), 2048px, 1080px, Instagram
+  1:1 1080×1080 and 4:5 1080×1350 (centre-crop), JPG quality slider.
+- **Undo/redo** — buttons and Ctrl/Cmd+Z / Ctrl+Shift+Z / Ctrl+Y, covering
+  sliders, presets, layers, masks, healing, text and export settings.
+- **Before/after** comparison slider; non-destructive save to `edited/`.
+
+All of the above is free and local: canvas compositing in the browser tab,
+no paid APIs, no AI cloud calls, photos never uploaded. Not included (would
+break that promise or need a server): AI generative fill/remove, true RAW
+processing, Photoshop-style compositing. Adjustment layers, healing and
+background blur are honest approximations — check the preview.
 
 Honest approximations (canvas, not Lightroom): clarity/texture/dehaze/noise
 reduction are local-contrast/blur-blend approximations, sharpening radius is a

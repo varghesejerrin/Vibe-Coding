@@ -60,8 +60,9 @@ button{font-family:inherit}
              radial-gradient(700px 420px at 85% 30%,rgba(175,82,222,.10),transparent 60%),var(--bg)}
 .eyebrow{font-size:15px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);margin:0 0 14px}
 .eyebrow-light{color:#2997ff}
-.hero h1{font-size:clamp(48px,8.5vw,88px);line-height:1.04;font-weight:700;letter-spacing:-.035em;margin:0}
-.gradient-text{background:linear-gradient(92deg,#0090ff,#a259ff 55%,#ff6482);
+.hero h1{font-size:clamp(44px,8vw,84px);line-height:1.08;overflow-wrap:normal;font-weight:700;letter-spacing:-.035em;margin:0}
+.gradient-text{display:inline-block;padding:0 .06em .1em 0;margin-bottom:-.1em;
+  background:linear-gradient(92deg,#0090ff,#a259ff 55%,#ff6482);
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .hero-sub{font-size:clamp(19px,2.6vw,25px);line-height:1.4;color:var(--muted);
   max-width:680px;margin:26px auto 0;letter-spacing:-.015em}
@@ -338,8 +339,8 @@ body[data-page="sort"] .login-prompt,body[data-page="editor"] .login-prompt{marg
 body:not(.auth-in):not(.auth-local) [data-gated]{display:none!important}
 .login-gate{display:none}
 body.auth-out .login-gate,body.auth-pending .login-gate{display:block;
-  grid-area:hero;text-align:center;padding:72px 22px 8px;max-width:640px;margin:0 auto}
-.login-gate h1{font-size:clamp(40px,6vw,64px);line-height:1.05;letter-spacing:-.03em;margin:10px 0}
+  grid-area:hero;text-align:center;padding:72px 22px 8px;max-width:760px;margin:0 auto;min-width:0}
+.login-gate h1{font-size:clamp(38px,10vw,64px);line-height:1.1;letter-spacing:-.03em;margin:10px auto;max-width:100%;overflow-wrap:normal}
 .login-gate .hero-sub{margin:0 auto}
 .auth-loading{color:var(--muted);font-size:14px;margin-top:18px}
 body.auth-out .page-layout,body.auth-pending .page-layout{grid-template-columns:minmax(0,1fr);
@@ -347,3 +348,42 @@ body.auth-out .page-layout,body.auth-pending .page-layout{grid-template-columns:
 body.auth-out .login-aside,body.auth-pending .login-aside{position:static;max-height:none;
   overflow:visible;padding:28px 22px 64px;max-width:480px;margin:0 auto;width:100%}
 body.auth-pending .login-aside{visibility:hidden}
+
+/* ===== Pro editor extras ===== */
+.compare.painting{cursor:crosshair;touch-action:none}
+.compare.painting input[type=range]{pointer-events:none;opacity:.35}
+.preset-row button.active-tool{background:var(--blue);color:#fff}
+.layer-row{display:flex;align-items:center;gap:12px;background:rgba(120,120,128,.16);
+  border-radius:14px;padding:10px 14px;margin:8px 20px;flex-wrap:wrap}
+.layer-row .layer-name{font-weight:600;min-width:130px}
+.layer-row select{background:#3a3a3c;color:#f5f5f7;border:0;border-radius:9px;padding:7px;font:inherit}
+.layer-row input[type=range]{width:130px}
+.layer-row button{background:rgba(120,120,128,.3);color:#f5f5f7;border:0;border-radius:9px;
+  width:32px;height:32px;cursor:pointer;font-size:15px}
+#layerList .small{margin:4px 20px 16px}
+.section-body>.small{margin:0 20px 18px}
+.sliders input[type=text]{width:100%;margin-top:8px;background:#3a3a3c;color:#f5f5f7;
+  border:0;border-radius:10px;padding:10px;font:inherit;box-sizing:border-box}
+.sliders input[type=color]{width:100%;height:40px;margin-top:8px;background:#3a3a3c;
+  border:0;border-radius:10px;padding:4px;cursor:pointer}
+.actions button:disabled{opacity:.35;cursor:default}
+
+/* ===== About (Apple style) ===== */
+.about-hero{text-align:center;padding:110px 22px 96px;overflow:hidden;
+  background:radial-gradient(900px 480px at 50% -120px,rgba(0,113,227,.14),transparent 65%),
+             radial-gradient(700px 420px at 85% 30%,rgba(175,82,222,.10),transparent 60%),var(--bg)}
+.about-hero h1{font-size:clamp(46px,8vw,88px);line-height:1.08;font-weight:700;
+  letter-spacing:-.035em;margin:0}
+.about-bento{grid-template-columns:repeat(2,1fr)}
+.about-tile{min-height:300px;display:flex;flex-direction:column;justify-content:flex-end}
+.about-tile h3{font-size:clamp(28px,3.4vw,40px);line-height:1.1;letter-spacing:-.025em;margin:18px 0 12px}
+.about-tile p{font-size:17px;line-height:1.5;opacity:.82;margin:0}
+.about-tile .chip{margin-bottom:auto}
+.about-tesseract{text-align:center;padding:120px 22px;overflow:hidden;
+  background:radial-gradient(800px 420px at 50% 110%,rgba(255,100,130,.12),transparent 65%),var(--bg)}
+.about-tesseract h2{font-size:clamp(44px,7.5vw,80px);line-height:1.08;font-weight:700;
+  letter-spacing:-.035em;margin:0}
+.about-cta .hero-sub{color:#a1a1a6}
+@media(max-width:720px){.about-bento{grid-template-columns:1fr}
+  .about-hero{padding:72px 20px 64px}.about-tesseract{padding:80px 20px}
+  .about-tile{min-height:240px}}

@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="KJV Holdings: AI agents for small businesses, websites and consulting. Tesseract Photography coming soon."><title>About — KJV Holdings</title><link rel="stylesheet" href="photo-sorter.css"></head><body data-page="about" class="auth-pending"><header class="nav"><div class="nav-inner">
+    <a class="brand" href="index.html" aria-label="Photo Sorter home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" opacity=".16"/><circle cx="12" cy="12.5" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="18.2" cy="8.4" r="1.2" fill="currentColor"/><path d="M8 5l1.2-2h5.6L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Photo Sorter</span></a>
+    <button data-gated id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
+    <nav data-gated class="nav-links" id="navLinks" aria-label="Pages">
+      <a class="nav-plain" href="index.html">Home</a>
+      <a class="nav-plain" href="sort.html">Sort</a>
+      <a class="nav-plain" href="editor.html">Editor</a>
+      <a class="nav-plain active" href="about.html">About</a>
+      <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="featuresMenu">Features <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="dropdown" id="featuresMenu" role="menu" aria-label="Features">
+          <a role="menuitem" href="sort.html"><strong>Sort</strong><span>Good, duplicates and review — automatically</span></a>
+          <a role="menuitem" href="index.html#feature-duplicates"><strong>Duplicates</strong><span>Exact and near copies, best one kept</span></a>
+          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Enhance</strong><span>Pro editing tools for every keeper</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Recommendations</strong><span>Plain-English fixes, one click to apply</span></a>
+        </div></div>
+      <div class="nav-item has-dropdown"><button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="toolsMenu">Tools <svg class="nav-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="dropdown" id="toolsMenu" role="menu" aria-label="Editing tools">
+          <a role="menuitem" href="editor.html?section=basic" data-editor-section="basic"><strong>Basic</strong><span>Exposure, contrast, clarity, colour</span></a>
+          <a role="menuitem" href="editor.html?section=hsl" data-editor-section="hsl"><strong>HSL</strong><span>Hue, saturation and luminance mixer</span></a>
+          <a role="menuitem" href="editor.html?section=curve" data-editor-section="curve"><strong>Tone Curve</strong><span>Draggable curve and contrast presets</span></a>
+          <a role="menuitem" href="editor.html?section=detail" data-editor-section="detail"><strong>Detail</strong><span>Sharpening and noise reduction</span></a>
+          <a role="menuitem" href="editor.html?section=effects" data-editor-section="effects"><strong>Effects</strong><span>Vignette, grain, straighten, crop</span></a>
+          <a role="menuitem" href="editor.html?section=layers" data-editor-section="layers"><strong>Layers &amp; Masks</strong><span>Layers, brush/gradient/radial masks, healing</span></a>
+          <a role="menuitem" href="editor.html?section=text" data-editor-section="text"><strong>Text &amp; Watermark</strong><span>Overlay text, watermark, flip, lens</span></a>
+          <a role="menuitem" href="editor.html?section=export" data-editor-section="export"><strong>Export</strong><span>Size presets and JPG quality</span></a>
+          <a role="menuitem" href="editor.html?section=presets" data-editor-section="presets"><strong>Presets</strong><span>Portrait, Golden Hour, B&amp;W Pro and more</span></a>
+        </div></div>
+    </nav>
+    <div class="authbar"><span id="authDot" class="auth-dot" aria-hidden="true"></span><span id="authWho">Checking login…</span><a id="loginNavBtn" class="btn btn-primary btn-small" href="index.html#login" style="display:none">Log in</a><button id="logoutBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Log out</button></div>
+  </div></header><main><div id="loginPrompt" class="card login-prompt" style="display:none"><h3>Log in to continue</h3><p class="card-sub">Login is shared across Photo Sorter pages.</p><a class="btn btn-primary" href="index.html#login">Log in on Home</a></div>
+<section data-gated class="about-hero">
+<p class="eyebrow reveal">KJV Holdings</p>
+<h1 class="reveal">Small business.<br><span class="gradient-text">Superpowers.</span></h1>
+<p class="hero-sub reveal">We build practical AI tools for small businesses — agents that
+answer customers after hours, websites that work hard, and honest consulting
+on where AI actually fits.</p>
+<div class="hero-cta reveal"><a class="btn btn-primary btn-large" href="mailto:kjvholdingcompany@gmail.com">Work with us</a>
+<a class="btn-link" href="#about-services">See what we do <span aria-hidden="true">›</span></a></div>
+</section>
+<section data-gated class="section section-dark" id="about-services"><div class="wrap">
+<p class="eyebrow eyebrow-light reveal">What we do</p>
+<h2 class="section-title reveal">Built for businesses<br>that never close.</h2>
+<div class="bento about-bento">
+  <div class="bento-card about-tile about-tile-wide reveal"><span class="chip chip-blue">AI Agents</span>
+  <h3>An assistant that works<br>after hours.</h3>
+  <p>Setup + monthly. Answers customer questions, takes bookings and orders,
+  follows up leads, and drafts replies — so enquiries never wait until morning.</p></div>
+  <div class="bento-card about-tile reveal"><span class="chip">Websites</span>
+  <h3>Clean. Fast.<br>Yours.</h3>
+  <p>Websites for small businesses — designed, built and maintained.</p></div>
+  <div class="bento-card about-tile reveal"><span class="chip">Consulting</span>
+  <h3>AI, without<br>the hype.</h3>
+  <p>Help choosing and adopting AI tools that fit how your business runs.</p></div>
+  <div class="bento-card about-tile about-tile-wide reveal"><span class="chip chip-good">Our product</span>
+  <h3>Photo Sorter.</h3>
+  <p>Sort good photos from duplicates and review shots, then enhance keepers
+  with pro tools — privately, in your browser. Photos never leave your computer.</p>
+  <p><a class="btn-link" href="sort.html">Try Sort <span aria-hidden="true">›</span></a>
+  &nbsp;&nbsp;<a class="btn-link" href="editor.html">Open Editor <span aria-hidden="true">›</span></a></p></div>
+</div></div></section>
+<section data-gated class="about-tesseract">
+<p class="eyebrow reveal">Coming soon</p>
+<h2 class="reveal">Tesseract<br><span class="gradient-text">Photography.</span></h2>
+<p class="hero-sub reveal">An Ashna Jerrin Production.</p>
+</section>
+<section data-gated class="section section-dark about-cta"><div class="wrap center">
+<h2 class="section-title reveal">Tell us what<br>your business needs.</h2>
+<p class="hero-sub reveal">An agent, a website, or advice on where AI fits.</p>
+<div class="hero-cta reveal"><a class="btn btn-primary btn-large" href="mailto:kjvholdingcompany@gmail.com">Email kjvholdingcompany@gmail.com</a></div>
+</div></section>
+</main><footer data-gated class="footer"><div class="wrap footer-inner"><span>Photo Sorter · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a> · <a href="about.html">About</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script><script src="auth.js"></script>
+<script src="main.js"></script><script src="design.js"></script></body></html>
