@@ -125,14 +125,20 @@
   var dropdowns = Array.prototype.slice.call(
     document.querySelectorAll(".has-dropdown"));
 
-  /* Lock page scroll while the burger menu is open (mobile): the panel
-   * is capped to the viewport and scrolls internally, so swiping moves
-   * the menu, not the page behind it. Desktop dropdowns sit under the
-   * sticky nav with their own internal scroll + overscroll containment. */
+  /* Burger menu (mobile) is a fixed full-height panel that scrolls
+   * itself. Do NOT lock html/body overflow: on iOS Safari that froze
+   * the whole page (menu included) when opened while scrolled.
+   * nav-locked is only a state marker now; it must always be cleared
+   * when the menu closes, by any path. */
   function syncNavLock() {
-    var locked = !!(navLinks && navLinks.classList.contains("mobile-open"));
-    document.documentElement.classList.toggle("nav-locked", locked);
-    document.body.classList.toggle("nav-locked", locked);
+    var open = !!(navLinks && navLinks.classList.contains("mobile-open"));
+    document.documentElement.classList.toggle("nav-locked", open);
+    document.body.classList.toggle("nav-locked", open);
+    if (open && navLinks) navLinks.scrollTop = 0;
+  }
+  function forceUnlock() {
+    document.documentElement.classList.remove("nav-locked");
+    document.body.classList.remove("nav-locked");
   }
   function closeDropdowns(except) {
     dropdowns.forEach(function (item) {
@@ -146,7 +152,7 @@
   function closeMobileMenu() {
     if (navLinks) navLinks.classList.remove("mobile-open");
     if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
-    syncNavLock();
+    forceUnlock();
   }
 
   dropdowns.forEach(function (item) {
@@ -224,11 +230,18 @@
       link.addEventListener("click", closeMobileMenu);
     });
     window.addEventListener("resize", function () {
-      if (window.innerWidth > 760 &&
-          navLinks.classList.contains("mobile-open")) {
+      if (window.innerWidth > 760) {
         closeDropdowns(null);
         closeMobileMenu();
       }
+    });
+    window.addEventListener("orientationchange", function () {
+      closeDropdowns(null);
+      closeMobileMenu();
+    });
+    window.addEventListener("pageshow", function () {
+      closeDropdowns(null);
+      closeMobileMenu();
     });
   }
 

@@ -279,11 +279,16 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
      scrolls internally (Features/Tools expanded included) instead of
      running past the bottom of the phone screen. */
   .nav-links.mobile-open{display:flex;flex-direction:column;align-items:stretch;gap:2px;
-    position:absolute;top:100%;left:0;right:0;padding:14px 22px 22px;
-    max-height:calc(100vh - 52px);max-height:calc(100dvh - 52px);
+    /* Fixed (not absolute inside the sticky, backdrop-filtered nav) and
+       full-height: on iOS, overflow:hidden on html/body while scrolled
+       plus an absolute panel in a sticky blurred nav froze touch scroll
+       entirely. A fixed panel scrolls itself; page is never locked. */
+    position:fixed;top:52px;left:0;right:0;bottom:0;padding:14px 22px 40px;
     overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-    background:var(--nav-bg);border-bottom:1px solid var(--line);
-    -webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+    touch-action:pan-y;z-index:49;
+    /* Opaque, no backdrop-filter: blurring a full-screen panel over a
+       scrolled page is a known iOS scroll-freeze/jank trigger. */
+    background:var(--bg);border-bottom:1px solid var(--line)}
   .nav-links.mobile-open .nav-drop-btn{font-size:17px;font-weight:600;width:100%;
     justify-content:space-between;padding:12px 2px}
   .nav-links.mobile-open .nav-plain{font-size:17px;font-weight:600;padding:12px 2px}
@@ -297,9 +302,11 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
     visibility:visible;pointer-events:auto;transform:none}
 }
 
-/* While the burger menu is open the page behind it must not scroll;
-   only the menu panel scrolls. Toggled by design.js. */
-html.nav-locked,body.nav-locked{overflow:hidden;overscroll-behavior:none}
+/* No body scroll-lock for the burger menu: locking html/body with
+   overflow:hidden while the page is scrolled froze iOS Safari (menu
+   and page both stuck). The fixed full-height panel covers the screen
+   and scrolls itself, so no lock is needed. Class kept as a state
+   marker only. */
 .bento-card{scroll-margin-top:76px}
 
 /* ===== Two-column layout: content left, sticky login right ===== */
