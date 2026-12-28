@@ -814,7 +814,7 @@ body.tour-open{overflow:hidden}
 .auth-actions{flex-direction:column;align-items:stretch;gap:6px}
 .auth-ok{width:100%;padding:14px 0;font-size:16px;font-weight:600;border-radius:999px}
 .auth-forgot{align-self:center;font-size:14px;padding:6px 10px}
-@media(max-width:760px){.login-subtabs{max-width:none}.auth-ok{padding:15px 0}}
+@media(max-width:760px){.login-subtabs{max-width:none}.auth-ok{min-height:44px;padding:10px 0;font-size:15px}}
 /* Ribbon stays behind the login card/tabs (visible around it, never over it) */
 body.auth-out .login-card,body.auth-pending .login-card{position:relative;z-index:1}
 
