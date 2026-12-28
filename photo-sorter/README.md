@@ -22,6 +22,7 @@ dry-run preview first.
 | Home | `index.html` | Hero, features, login (User/Admin tabs) on the side |
 | Sort | `sort.html` | Source + destination folders, scan, good/duplicates/review, sort/ZIP, batch auto-fix |
 | Editor | `editor.html` | Pro tools, presets, recommendations, before/after, export. Clicking a photo on Sort hands it to Editor via IndexedDB (stays on device); or open a single photo directly |
+| About | `about.html` | KJV Holdings: AI agents for small businesses (setup + monthly), websites, consulting, Tesseract Photography (An Ashna Jerrin Production, coming soon), contact kjvholdingcompany@gmail.com. Login-gated like other pages |
 | Admin | `admin.html` | Usage monitoring. Hidden from users: no Admin link appears anywhere for non-admin/logged-out visitors — it only appears after a verified admin login. Direct URL is still blocked by Firestore rules + access-denied for non-admins |
 
 Login gate: logged out, Home shows only a minimal login page (name, tagline,

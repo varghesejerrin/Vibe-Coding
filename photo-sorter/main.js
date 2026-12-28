@@ -72,7 +72,7 @@ if (window.PSAuth) {
        * were the only thing to click). Tool stays disabled. */
       setGate("auth-out");
       /* Direct Sort/Editor visit while logged out -> login page only. */
-      if (["sort","editor"].includes(document.body.dataset.page)) {
+      if (["sort","editor","about"].includes(document.body.dataset.page)) {
         window.location.replace("index.html#login"); return;
       }
       show("loginBox","block"); show("loggedInBox","none");
