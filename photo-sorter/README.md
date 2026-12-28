@@ -30,12 +30,32 @@ in the browser tab. Nothing is uploaded.
 Other browsers (Safari/Firefox): you can still pick a source folder, scan and
 edit; sorted photos download as a ZIP instead of writing to a destination folder.
 
-## Editing tools
+## Editing tools (pro)
 
-Implemented (ask to change/add): **Auto Enhance** one-click, manual sliders for
-brightness / contrast / saturation / sharpness / warmth, **before/after**
-comparison slider, **batch auto-enhance** for all good photos, non-destructive
-save to `edited/`. Not yet: crop/rotate, filters, denoise, resize/compress.
+Click any photo to open the editor:
+
+- **Recommendation tool** — analyses histogram clipping, exposure, colour cast,
+  saturation, contrast, sharpness, noise, centre-vs-edge brightness and horizon
+  tilt; shows a photo **grade (A–E)**, suggested preset, and plain-English fixes
+  ("Highlights clipped 8% — reduce highlights −48") each with a one-click **Apply**.
+  **Apply all recommendations**, or **Auto-fix all good photos** in batch.
+- **Presets** — Portrait, Landscape Vivid, Golden Hour, Moody, B&W Pro,
+  Wedding Soft, Street.
+- **Basic** — exposure (EV), brightness, contrast, highlights, shadows, whites,
+  blacks, clarity, texture, dehaze, vibrance, saturation, temperature, tint.
+- **HSL colour mixer** — hue/saturation/luminance for reds, oranges, yellows,
+  greens, blues.
+- **Tone curve** — linear / medium / strong presets + draggable points.
+- **Detail** — sharpening amount + radius, noise reduction.
+- **Effects & geometry** — split toning presets, vignette, grain,
+  straighten/rotate, crop presets (1:1, 4:5, 3:2, 16:9) with rule-of-thirds overlay.
+- **Before/after** comparison slider; non-destructive save to `edited/`
+  (full resolution up to 4000px, JPG quality 92).
+
+Honest approximations (canvas, not Lightroom): clarity/texture/dehaze/noise
+reduction are local-contrast/blur-blend approximations, sharpening radius is a
+kernel offset, horizon tilt is an edge-angle estimate — check the preview.
+Analysis runs on downscaled copies for speed; export is full-res.
 
 ## How it decides
 
