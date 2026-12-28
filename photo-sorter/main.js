@@ -100,26 +100,115 @@ if (window.PSAuth) {
       $("signupModeBtn").setAttribute("aria-selected", String(!login)); }
     if ($("authTitle")) $("authTitle").textContent = login ? "Welcome back" : "Create your account";
     if ($("authSub")) $("authSub").textContent = login
-      ? "Log in with your email to use Tessavue. Your photos stay on your computer."
-      : "New here? Create an account with your email. Your photos stay on your computer.";
+      ? "Log in with Google or your email to use Tessavue. Your photos stay on your computer."
+      : "New here? Continue with Google, or create an account with your email. Your photos stay on your computer.";
     if ($("authPassword")) $("authPassword").autocomplete = login ? "current-password" : "new-password";
+    if ($("confirmPasswordWrap")) $("confirmPasswordWrap").style.display = login ? "none" : "";
+    if ($("passwordStrength")) $("passwordStrength").style.display = login ? "none" : "";
+    if (login && $("authConfirmPassword")) $("authConfirmPassword").value = "";
+    if ($("passwordMatch")) $("passwordMatch").textContent = "";
     if ($("resetBtn")) $("resetBtn").style.display = login ? "" : "none";
     if ($("authMsg")) $("authMsg").textContent = "";
   };
   on("loginModeBtn", "onclick", () => setAuthMode("login"));
   on("signupModeBtn", "onclick", () => setAuthMode("signup"));
+  const passwordScore = pw => {
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (pw.length >= 12) score++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+    if (/\d/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    return score;
+  };
+  const passwordProblem = pw => {
+    if (pw.length < 8) return "Password must be at least 8 characters.";
+    if (!/[a-z]/.test(pw) || !/[A-Z]/.test(pw)) return "Password needs uppercase and lowercase letters.";
+    if (!/\d/.test(pw)) return "Password needs at least one number.";
+    return "";
+  };
+  const updatePasswordHints = () => {
+    if (authMode !== "signup") return;
+    const pw = $("authPassword").value, confirm = $("authConfirmPassword").value;
+    const score = passwordScore(pw);
+    const labels = ["Too weak", "Weak", "Okay", "Good", "Strong", "Excellent"];
+    if ($("strengthBar")) {
+      $("strengthBar").style.width = (score * 20) + "%";
+      $("strengthBar").dataset.level = String(score);
+    }
+    if ($("strengthText")) $("strengthText").textContent = !pw
+      ? "Use 8+ characters with uppercase, lowercase and a number. A symbol makes it stronger."
+      : labels[score] + (passwordProblem(pw) ? " — " + passwordProblem(pw) : " — ready.");
+    if ($("passwordMatch")) {
+      $("passwordMatch").textContent = !confirm ? "" :
+        (confirm === pw ? "Passwords match." : "Passwords do not match.");
+      $("passwordMatch").classList.toggle("ok", !!confirm && confirm === pw);
+      $("passwordMatch").classList.toggle("bad", !!confirm && confirm !== pw);
+    }
+  };
+  ["authPassword", "authConfirmPassword"].forEach(id => {
+    if ($(id)) $(id).addEventListener("input", updatePasswordHints);
+  });
+  const togglePassword = (inputId, btnId) => {
+    const input = $(inputId), btn = $(btnId);
+    if (!input || !btn) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "Hide" : "Show";
+    btn.setAttribute("aria-label", (show ? "Hide " : "Show ") + "password");
+    input.focus();
+  };
+  on("togglePasswordBtn", "onclick", () => togglePassword("authPassword", "togglePasswordBtn"));
+  on("toggleConfirmBtn", "onclick", () => togglePassword("authConfirmPassword", "toggleConfirmBtn"));
+  const friendlyAuthErr = e => {
+    const code = (e && e.code) || "";
+    const messages = {
+      "auth/operation-not-allowed": "Google sign-in is not enabled yet. In Firebase Console: Authentication → Sign-in method → Google → Enable, then try again.",
+      "auth/popup-closed-by-user": "Google sign-in was closed before finishing. Try again when ready.",
+      "auth/cancelled-popup-request": "Google sign-in was cancelled. Try again.",
+      "auth/popup-blocked": "Your browser blocked the Google popup. Allow popups for this site and try again.",
+      "auth/unauthorized-domain": "This website domain is not authorized for Google sign-in yet. Add varghesejerrin.github.io in Firebase Authentication → Settings → Authorized domains.",
+      "auth/account-exists-with-different-credential": "An account already exists with this email using a different sign-in method. Log in with email/password first.",
+      "auth/network-request-failed": "Network problem — check your connection and try again.",
+      "auth/weak-password": "Password is too weak. Use 8+ characters with uppercase, lowercase and a number.",
+      "auth/email-already-in-use": "An account already exists with this email. Use Log in, or Continue with Google.",
+      "auth/invalid-email": "Enter a valid email address."
+    };
+    if ($("authMsg")) $("authMsg").textContent = messages[code] || ((e && e.message) || String(e));
+  };
+  on("googleBtn", "onclick", () => {
+    const btn = $("googleBtn");
+    if (btn) btn.disabled = true;
+    if ($("authMsg")) $("authMsg").textContent = "Opening Google…";
+    PSAuth.signInWithGoogle()
+      .then(() => { if ($("authMsg")) $("authMsg").textContent = ""; })
+      .catch(friendlyAuthErr)
+      .finally(() => { if (btn) btn.disabled = false; });
+  });
   const submitAuth = () => {
     const email = $("authEmail").value.trim(), password = $("authPassword").value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      $("authMsg").textContent = "Enter a valid email address."; return;
+    }
+    if (!password) { $("authMsg").textContent = "Enter your password."; return; }
+    if (authMode === "signup") {
+      const problem = passwordProblem(password);
+      if (problem) { $("authMsg").textContent = problem; updatePasswordHints(); return; }
+      if ($("authConfirmPassword").value !== password) {
+        $("authMsg").textContent = "Passwords do not match. Type the same password twice.";
+        updatePasswordHints(); return;
+      }
+    }
     if (authMode === "login")
-      PSAuth.signIn(email, password).then(() => $("authMsg").textContent = "").catch(authErr);
+      PSAuth.signIn(email, password).then(() => $("authMsg").textContent = "").catch(friendlyAuthErr);
     else
       PSAuth.signUp(email, password)
         .then(() => { setAuthMode("login");
           $("authMsg").textContent = "Account created — check your email and click the verification link, then log in."; })
-        .catch(authErr);
+        .catch(friendlyAuthErr);
   };
   on("authOkBtn", "onclick", submitAuth);
-  ["authEmail", "authPassword"].forEach(id => { const el = $(id);
+  ["authEmail", "authPassword", "authConfirmPassword"].forEach(id => { const el = $(id);
     if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); }); });
   on("resetBtn", "onclick", () => {
     const em = $("authEmail").value.trim();

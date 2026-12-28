@@ -140,6 +140,23 @@
         });
       });
     },
+    signInWithGoogle: function () {
+      if (!configured || !auth) {
+        return Promise.reject(new Error("Google sign-in is not connected yet."));
+      }
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return auth.signInWithPopup(provider).then(function (cred) {
+        currentUser = cred.user;
+        var isNew = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
+        return upsertUserDoc(cred.user).then(function (role) {
+          currentRole = role;
+          track(isNew ? "signup" : "login", { method: "google" });
+          notify();
+          return cred.user;
+        });
+      });
+    },
     signOut: function () { return auth ? auth.signOut() : Promise.resolve(); },
     resetPassword: function (email) { return auth.sendPasswordResetEmail(email); }
   };
