@@ -726,7 +726,7 @@ async function openEditor(photo) {
   if ($("editorHint")) $("editorHint").style.display = "none";
   if ($("compareEmpty")) $("compareEmpty").style.display = "none";
   if ($("previewName")) $("previewName").textContent = photo.name;
-  setPreviewMode("compare"); setPreviewZoom("fit"); updateFolderSelectionUI();
+  setPreviewMode("compare"); setPreviewZoom("fit"); setDirty(false); setFlowStep(2); updateFolderSelectionUI();
   trackUsage("edit_open", { grade: photoGrade(photo) });
 }
 function buildPresets() {
@@ -854,8 +854,8 @@ window.addEventListener("pointerup", () => dragPoint = -1);
 
 on("autoBtn", "onclick", () => { editSettings = autoSettings(editing); syncEditor(); trackUsage("auto_enhance", {}); });
 on("applyRecsBtn", "onclick", () => { editSettings = recommendedSettings(editing); syncEditor(); trackUsage("recommendation_applied", { count: recommendations(editing).length }); });
-on("editorResetBtn", "onclick", () => { editSettings = defaultSettings(); if (window.resetProEditor) resetProEditor(); syncEditor(); });
-on("closeEditorBtn", "onclick", () => { window.location.href = "sort.html"; });
+on("editorResetBtn", "onclick", () => { editSettings = defaultSettings(); if (window.resetProEditor) resetProEditor(); syncEditor(); setDirty(false); });
+on("closeEditorBtn", "onclick", () => { if (!confirmSwitch()) return; window.location.href = "sort.html"; });
 
 function editedName(name) {
   const d = name.lastIndexOf(".");
@@ -874,6 +874,7 @@ async function editedBlob(photo, settings) {
 }
 async function saveEdited(photo, settings) {
   const blob = await editedBlob(photo, settings);
+  if (editing && photo.file === editing.file) setDirty(false);
   if (destHandle) await writeToDest("edits", safeName(editedName(photo.name)), blob);
   else downloadBlob(blob, editedName(photo.name));
 }
@@ -881,6 +882,7 @@ on("saveEditBtn", "onclick", async () => {
   await saveEdited(editing, editSettings);
   status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
   trackUsage("export_edited", { count: 1 });
+  openBigPreview(true);
 });
 on("batchBtn", "onclick", async () => {
   const good = photos.filter(p => p.category === "good");
@@ -952,6 +954,11 @@ function updateFolderSelectionUI() {
   if ($("previewSaveSelectedBtn")) $("previewSaveSelectedBtn").disabled = n === 0 || !editing;
   if ($("previewSaveAllBtn")) $("previewSaveAllBtn").disabled = !folderFiles.length || !editing;
   if ($("previewSaveBtn")) $("previewSaveBtn").disabled = !editing;
+  ["doneEditBtn","doneEditBtnTop","expandPreviewBtn"].forEach(id => { if ($(id)) $(id).disabled = !editing; });
+  if ($("bigSaveSelectedBtn")) $("bigSaveSelectedBtn").disabled = n === 0 || !editing;
+  if ($("bigSaveAllBtn")) $("bigSaveAllBtn").disabled = !folderFiles.length || !editing;
+  if ($("bigSaveBtn")) $("bigSaveBtn").disabled = !editing;
+  updatePhotoNav();
 }
 function renderFolderStrip(files, folderName) {
   const strip = $("folderStrip"), thumbs = $("folderThumbs");
@@ -980,6 +987,7 @@ function renderFolderStrip(files, folderName) {
     const badge = document.createElement("span"); badge.className = "editing-badge"; badge.textContent = "✓ Editing";
     btn.append(img, cap, badge);
     btn.onclick = async () => {
+      if (editing && f !== editing.file && !confirmSwitch()) return;
       thumbs.querySelectorAll(".folder-thumb").forEach(b => b.classList.remove("selected"));
       btn.classList.add("selected");
       try { await openEditor(await analyze(f)); status("Editing " + f.name + " from folder.");
@@ -1039,7 +1047,7 @@ if (document.body.dataset.page === "editor") {
   // Show every tool up front (locked until a photo opens) — no hidden features.
   editSettings = defaultSettings();
   buildPresets(); buildSliders(); buildHslSliders(); drawCurve();
-  on("openPhotoBtn", "onclick", () => $("photoFallback").click());
+  on("openPhotoBtn", "onclick", () => { if (!confirmSwitch()) return; $("photoFallback").click(); });
   document.querySelectorAll("[data-preview-mode]").forEach(b =>
     b.onclick = () => setPreviewMode(b.dataset.previewMode));
   document.querySelectorAll("[data-preview-zoom]").forEach(b =>
@@ -1073,6 +1081,7 @@ if (document.body.dataset.page === "editor") {
     await saveEdited(editing, editSettings);
     status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
     trackUsage("export_edited", { count: 1 });
+    openBigPreview(true);
   });
   on("previewSaveSelectedBtn", "onclick", applyEditToSelected);
   on("previewSaveAllBtn", "onclick", () => applyEditToFiles(folderFiles.slice(0, 200), "all"));
@@ -1104,4 +1113,146 @@ if (document.body.dataset.page === "editor") {
     } catch (e) { /* no handoff */ }
     status("Open a photo above, or click one on the Sort page.");
   })();
+}
+
+
+/* ---------- Big preview: hidden while editing; Done / after Save / Expand ---------- */
+function syncBigCompare() {
+  const wrap = $("bigAfterWrap"), range = $("bigCompareRange");
+  if (wrap && range) wrap.style.clipPath = "inset(0 0 0 " + Number(range.value) + "%)";
+}
+function sizeBigPreview() {
+  const stage = $("bigCompare"), before = $("bigBeforeCanvas"), after = $("bigAfterCanvas"), wrap = $("bigAfterWrap");
+  if (!stage || !before || !before.width) return;
+  const scale = Math.min(stage.clientWidth / before.width, stage.clientHeight / before.height);
+  const w = Math.floor(before.width * scale), h = Math.floor(before.height * scale);
+  [before, after].forEach(c => { c.style.width = w + "px"; c.style.height = h + "px"; });
+  wrap.style.width = w + "px"; wrap.style.height = h + "px";
+  wrap.style.left = ((stage.clientWidth - w) / 2) + "px";
+  wrap.style.top = ((stage.clientHeight - h) / 2) + "px";
+  wrap.style.right = "auto"; wrap.style.bottom = "auto";
+}
+function openBigPreview(saved) {
+  if (!editing || !editorBitmap || !$("bigPreview")) return;
+  const before = renderEdited(editorBitmap, defaultSettings(), 2400);
+  let after = renderEdited(editorBitmap, editSettings, 2400);
+  if (window.applyProFeatures) after = applyProFeatures(after);
+  for (const [id, src] of [["bigBeforeCanvas", before], ["bigAfterCanvas", after]]) {
+    const c = $(id); c.width = src.width; c.height = src.height;
+    c.getContext("2d").drawImage(src, 0, 0);
+  }
+  $("bigPreviewName").textContent = editing.name;
+  const banner = $("bigPreviewSaved");
+  banner.hidden = !saved;
+  banner.textContent = destHandle ? "✓ Saved to edits/" : "✓ Saved (downloaded)";
+  $("bigCompareRange").value = 50; syncBigCompare();
+  $("bigPreview").hidden = false;
+  setFlowStep(saved ? 4 : 3); updatePhotoNav();
+  document.body.classList.add("big-preview-open");
+  updateFolderSelectionUI();
+  requestAnimationFrame(sizeBigPreview);
+  $("bigPreviewClose").focus();
+  trackUsage("big_preview", { saved: saved ? 1 : 0 });
+}
+function closeBigPreview() {
+  if (!$("bigPreview")) return;
+  $("bigPreview").hidden = true;
+  setFlowStep(editing ? 2 : 1);
+  document.body.classList.remove("big-preview-open");
+  if ($("doneEditBtn")) $("doneEditBtn").focus();
+}
+if (document.body.dataset.page === "editor" && $("bigPreview")) {
+  on("doneEditBtn", "onclick", () => openBigPreview(false));
+  on("doneEditBtnTop", "onclick", () => openBigPreview(false));
+  on("expandPreviewBtn", "onclick", () => openBigPreview(false));
+  on("bigPreviewClose", "onclick", closeBigPreview);
+  on("bigCompareRange", "oninput", syncBigCompare);
+  $("bigPreview").addEventListener("click", e => { if (e.target === $("bigPreview")) closeBigPreview(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !$("bigPreview").hidden) closeBigPreview();
+  });
+  window.addEventListener("resize", () => { if (!$("bigPreview").hidden) sizeBigPreview(); });
+  on("bigSaveBtn", "onclick", async () => {
+    if (!editing) return;
+    await saveEdited(editing, editSettings);
+    status("Saved edited copy of " + editing.name + (destHandle ? " into edits/." : " (downloaded)."));
+    trackUsage("export_edited", { count: 1 });
+    openBigPreview(true);
+  });
+  on("bigSaveSelectedBtn", "onclick", async () => { await applyEditToSelected(); openBigPreview(($("status").textContent||"").startsWith("Done")); });
+  on("bigSaveAllBtn", "onclick", async () => {
+    await applyEditToFiles(folderFiles.slice(0, 200), "all"); openBigPreview(($("status").textContent||"").startsWith("Done")); });
+}
+
+
+/* ---------- Coherent flow: 1 Choose -> 2 Edit -> 3 Done big preview -> 4 Save ---------- */
+let editorDirty = false;
+function setDirty(v) {
+  editorDirty = !!v;
+  if ($("unsavedDot")) $("unsavedDot").hidden = !editorDirty;
+}
+function confirmSwitch() {
+  if (!editorDirty || !editing) return true;
+  return confirm("Unsaved edits to " + editing.name + ".\n\nSwitch photo anyway? " +
+    "Your edits to this photo will be lost — Save first to keep them in edits/.");
+}
+function setFlowStep(step) {
+  document.querySelectorAll("#flowSteps li").forEach(li => {
+    const n = Number(li.dataset.step);
+    li.classList.toggle("active", n === step);
+    li.classList.toggle("done", n < step);
+  });
+}
+function folderIndex() {
+  return editing ? folderFiles.findIndex(f => f === editing.file) : -1;
+}
+function updatePhotoNav() {
+  const i = folderIndex();
+  const prev = i > 0, next = i >= 0 && i < folderFiles.length - 1;
+  [["prevPhotoBtn", prev], ["bigPrevBtn", prev], ["nextPhotoBtn", next], ["bigNextBtn", next]]
+    .forEach(([id, ok]) => { if ($(id)) $(id).disabled = !ok; });
+  if ($("bigNextBtn")) $("bigNextBtn").textContent = next ? "Next photo ›" : "Last photo";
+}
+async function goToPhoto(delta) {
+  const i = folderIndex(), f = folderFiles[i + delta];
+  if (!f || !confirmSwitch()) return;
+  try {
+    await openEditor(await analyze(f));
+    closeBigPreview(); setFlowStep(2);
+    document.querySelectorAll(".folder-thumb").forEach(b =>
+      b.classList.toggle("selected", b.title === "Edit " + f.name));
+    status("Editing " + f.name + " (" + (i + delta + 1) + " of " + folderFiles.length + ").");
+    $("previewPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { status("Could not read that image."); }
+}
+if (document.body.dataset.page === "editor") {
+  setFlowStep(1);
+  const panel = $("editor");
+  if (panel) {
+    panel.addEventListener("input", e => { if (editing && e.target.id !== "compareRange") setDirty(true); });
+    panel.addEventListener("change", () => { if (editing) setDirty(true); });
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b || !editing) return;
+      if (["doneEditBtn","doneEditBtnTop","expandPreviewBtn","previewSaveBtn","previewSaveSelectedBtn",
+           "previewSaveAllBtn","saveEditBtn","editorResetBtn","closeEditorBtn","prevPhotoBtn","nextPhotoBtn"]
+          .includes(b.id)) return;
+      if (b.dataset.previewMode || b.dataset.previewZoom) return;
+      setDirty(true);
+    });
+    panel.addEventListener("pointerup", e => {
+      if (editing && e.target.closest && e.target.closest("#compare")) setDirty(true);
+    });
+  }
+  on("prevPhotoBtn", "onclick", () => goToPhoto(-1));
+  on("nextPhotoBtn", "onclick", () => goToPhoto(1));
+  on("bigPrevBtn", "onclick", () => goToPhoto(-1));
+  on("bigNextBtn", "onclick", () => goToPhoto(1));
+  window.addEventListener("beforeunload", e => {
+    if (editorDirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+  document.addEventListener("keydown", e => {
+    if (!editing || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if (e.key === "ArrowLeft") goToPhoto(-1);
+    if (e.key === "ArrowRight") goToPhoto(1);
+  });
 }
