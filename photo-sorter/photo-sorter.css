@@ -387,3 +387,31 @@ body.auth-pending .login-aside{visibility:hidden}
 @media(max-width:720px){.about-bento{grid-template-columns:1fr}
   .about-hero{padding:72px 20px 64px}.about-tesseract{padding:80px 20px}
   .about-tile{min-height:240px}}
+
+/* ===== Login ribbon animation (login page only) ===== */
+.page-layout{position:relative}
+.login-ribbon{display:none}
+body.auth-out .login-ribbon,body.auth-pending .login-ribbon{
+  display:block;position:absolute;inset:-40px -12vw auto;height:980px;
+  z-index:0;pointer-events:none;overflow:hidden;
+  -webkit-mask-image:radial-gradient(ellipse 90% 82% at 50% 42%,#000 55%,transparent 100%);
+          mask-image:radial-gradient(ellipse 90% 82% at 50% 42%,#000 55%,transparent 100%)}
+.login-ribbon svg{width:100%;height:100%;display:block}
+.ribbon-path{opacity:.34;filter:blur(26px);stroke-dasharray:900 1500;
+  animation:ribbon-flow 16s linear infinite;will-change:stroke-dashoffset}
+.ribbon-2{opacity:.28;animation-duration:22s;animation-direction:reverse}
+.ribbon-3{opacity:.30;animation-duration:13s}
+.ribbon-sway{transform-origin:600px 410px;animation:ribbon-sway 11s ease-in-out infinite alternate}
+@keyframes ribbon-flow{to{stroke-dashoffset:-2400}}
+@keyframes ribbon-sway{from{transform:rotate(-1.6deg) translateY(-12px)}
+  to{transform:rotate(1.6deg) translateY(14px)}}
+body.auth-out .login-gate,body.auth-pending .login-gate,
+body.auth-out .login-aside,body.auth-pending .login-aside{position:relative;z-index:1}
+@media(max-width:720px){
+  body.auth-out .login-ribbon,body.auth-pending .login-ribbon{height:860px;inset:-30px -45vw auto}
+  .ribbon-path{opacity:.26}
+}
+@media (prefers-reduced-motion:reduce){
+  .ribbon-path,.ribbon-sway{animation:none}
+  .ribbon-path{stroke-dasharray:none;opacity:.20}
+}
