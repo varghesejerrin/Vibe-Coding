@@ -2,6 +2,8 @@
 
 **Your photos. Sorted. Beautifully.**
 
+Release: `v1.0.0-2026-12-28-tessavue` (2026-12-28)
+
 By Tesseract Photography — a KJV Holdings product.
 
 Pass it a folder of pictures. It sorts them into:
@@ -23,14 +25,15 @@ dry-run preview first.
 
 | Page | URL | What |
 |---|---|---|
-| Home | `index.html` | Hero, features, login (User/Admin tabs) on the side |
+| Home | `index.html` | Hero, features, login on the side: **User | Admin** main tabs; inside User, small **Log in | Sign up** sub-tabs, **Continue with Google**, and one **Submit** button |
 | Sort | `sort.html` | Source + destination folders, scan, good/duplicates/review, sort/ZIP, batch auto-fix |
 | Editor | `editor.html` | Pro tools, presets, recommendations, before/after, export. Clicking a photo on Sort hands it to Editor via IndexedDB (stays on device); or open a single photo directly |
 | About | `about.html` | KJV Holdings: AI agents for small businesses (setup + monthly), websites, consulting, Tesseract Photography (An Ashna Jerrin Production, coming soon), contact kjvholdingcompany@gmail.com. Login-gated like other pages |
 | Admin | `admin.html` | Usage monitoring. Hidden from users: no Admin link appears anywhere for non-admin/logged-out visitors — it only appears after a verified admin login. Direct URL is still blocked by Firestore rules + access-denied for non-admins |
 
 Login gate: logged out, Home shows only a minimal login page (name, tagline,
-User/Admin tabs, privacy line) — features, nav links and tool details stay
+User/Admin tabs with Log in/Sign up sub-tabs and Continue with Google,
+privacy line) — features, nav links and tool details stay
 hidden until login, with no flash while auth resolves. Direct Sort/Editor
 visits while logged out redirect to the login page. Login is shared across
 all pages (Firebase Auth). Sort/Editor show a login
@@ -49,7 +52,24 @@ in the browser tab. Nothing is uploaded.
 
 ## Login + admin usage monitoring (Firebase)
 
-Users sign up / log in with email + password (Firebase Auth); usage events
+Login card: **User | Admin** main tabs. Inside User, small **Log in |
+Sign up** sub-tabs ("Welcome back" / "Create your account") with one
+full-width **Submit** button, Forgot password in Log in mode, and
+**Continue with Google** at the top (works for both sign-up and log-in;
+new Google users are signed up, returning users logged in). Email sign-up
+asks to confirm the password, checks they match live, and requires 8+
+characters with uppercase, lowercase and a number (strength meter shown).
+If a Google sign-in uses an email that already has an email/password
+account, the user enters that password once to link the two — afterwards
+either method logs into the same account. Admin tab is log-in only (no
+sign-up) and requires a verified admin email. Note: Google sign-in also
+needs the Google provider enabled and this site added under Authorized
+domains in the Firebase console (see [SETUP_FIREBASE.md](SETUP_FIREBASE.md));
+until then the button shows a friendly not-enabled message and email login
+is unaffected.
+
+Users sign up / log in with email + password or Google (Firebase Auth);
+usage events
 (feature names + counts only, never photo names) go to Firestore, and the
 admin dashboard at `admin.html` shows total users, logins today/7d/30d,
 scans, photos sorted, most-used features/tools/presets, daily active users,
