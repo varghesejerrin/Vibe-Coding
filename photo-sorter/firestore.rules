@@ -1,0 +1,75 @@
+rules_version = '2';
+
+// Photo Sorter Firestore security rules (hardened 2026-12-28).
+// Admin email matches firebase-config.js ADMIN_EMAILS and must be a
+// VERIFIED email — otherwise anyone could sign up with the admin's
+// address first and claim admin. Paste this whole file into Firebase
+// Console -> Firestore Database -> Rules -> Publish.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdminEmail() {
+      return signedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email in ["varghesejerrinjoe@gmail.com"];
+    }
+    function isAdminRole() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+    function isAdmin() {
+      return isAdminEmail() || isAdminRole();
+    }
+    function validUserDoc(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["email", "role", "createdAt", "lastLoginAt"]) &&
+        d.email == request.auth.token.email &&
+        d.email is string && d.email.size() < 320 &&
+        d.role in ["user", "admin"] &&
+        (!("createdAt" in d) || d.createdAt is timestamp) &&
+        (!("lastLoginAt" in d) || d.lastLoginAt is timestamp);
+    }
+
+    // User profiles: each user manages only their own doc, with only the
+    // fields above and their own email. A user can never promote
+    // themselves: role "admin" on a self-write requires a verified
+    // admin email (or already being an admin). Admin reads all.
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if isAdmin() ||
+        (signedIn() && request.auth.uid == uid && validUserDoc(uid) &&
+         (request.resource.data.role == "user" || isAdminEmail()));
+      allow delete: if isAdmin();
+    }
+
+    // Usage events: signed-in users create events only as themselves,
+    // only known event types, only the fields below, small metadata,
+    // server timestamp. Only admin reads/updates/deletes.
+    match /usage_events/{eventId} {
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(
+          ["type", "uid", "email", "role", "metadata", "timestamp"]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.role in ["user", "admin"] &&
+        request.resource.data.type in [
+          "login", "signup", "scan", "sort", "edit_open", "tool_used",
+          "preset_applied", "recommendation_applied", "auto_enhance",
+          "batch_autofix", "export_edited", "zip_download"] &&
+        request.resource.data.metadata is map &&
+        request.resource.data.metadata.size() <= 8 &&
+        request.resource.data.timestamp == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Everything else: denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

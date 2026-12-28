@@ -1,0 +1,137 @@
+# Photo Sorter
+
+Pass it a folder of pictures. It sorts them into:
+
+- `good/` — sharp, well-exposed keepers (best copy of each duplicate group)
+- `duplicates/` — exact copies and near-duplicates (perceptual hash)
+- `review/` — blurry, very dark, or overexposed shots worth a human look
+- `edited/` — enhanced copies you save from the editor (originals untouched)
+
+Nothing is ever deleted or overwritten. Sorting **copies**; if a name already
+exists in the destination, a number is added (`photo_1.jpg`). Scan is a
+dry-run preview first.
+
+## 🌐 Live version (GitHub Pages) — recommended
+
+**https://varghesejerrin.github.io/Vibe-Coding/photo-sorter/**
+(live after PR #2 merges to `main`)
+
+Open it in **Chrome or Edge** (folder access needs the File System Access API):
+
+1. **Choose source folder** — where your pictures are.
+2. **Choose destination folder** — below it; sorted copies go there.
+3. **Scan (preview)** — Good / Duplicates / Review grids with scores.
+4. **Sort** — copies into `good/ duplicates/ review/` in the destination.
+5. Click any photo to **edit** it, or **Auto-enhance all good photos**.
+
+🔒 Photos never leave your computer — scanning, sorting and editing all happen
+in the browser tab. Nothing is uploaded.
+
+## Login + admin usage monitoring (Firebase)
+
+Users sign up / log in with email + password (Firebase Auth); usage events
+(feature names + counts only, never photo names) go to Firestore, and the
+admin dashboard at `admin.html` shows total users, logins today/7d/30d,
+scans, photos sorted, most-used features/tools/presets, daily active users,
+per-user activity and recent events. Admin = email in `ADMIN_EMAILS`
+(`firebase-config.js`) or `role: "admin"` in Firestore.
+
+**Connected:** Firebase project `photo-sorter-kjv` (free Spark),
+Email/Password auth enabled, Firestore in `us-east1`, admin
+`varghesejerrinjoe@gmail.com`. Login required once live. See
+[SETUP_FIREBASE.md](SETUP_FIREBASE.md).
+
+Other browsers (Safari/Firefox): you can still pick a source folder, scan and
+edit; sorted photos download as a ZIP instead of writing to a destination folder.
+
+## Editing tools (pro)
+
+Click any photo to open the editor:
+
+- **Recommendation tool** — analyses histogram clipping, exposure, colour cast,
+  saturation, contrast, sharpness, noise, centre-vs-edge brightness and horizon
+  tilt; shows a photo **grade (A–E)**, suggested preset, and plain-English fixes
+  ("Highlights clipped 8% — reduce highlights −48") each with a one-click **Apply**.
+  **Apply all recommendations**, or **Auto-fix all good photos** in batch.
+- **Presets** — Portrait, Landscape Vivid, Golden Hour, Moody, B&W Pro,
+  Wedding Soft, Street.
+- **Basic** — exposure (EV), brightness, contrast, highlights, shadows, whites,
+  blacks, clarity, texture, dehaze, vibrance, saturation, temperature, tint.
+- **HSL colour mixer** — hue/saturation/luminance for reds, oranges, yellows,
+  greens, blues.
+- **Tone curve** — linear / medium / strong presets + draggable points.
+- **Detail** — sharpening amount + radius, noise reduction.
+- **Effects & geometry** — split toning presets, vignette, grain,
+  straighten/rotate, crop presets (1:1, 4:5, 3:2, 16:9) with rule-of-thirds overlay.
+- **Before/after** comparison slider; non-destructive save to `edited/`
+  (full resolution up to 4000px, JPG quality 92).
+
+Honest approximations (canvas, not Lightroom): clarity/texture/dehaze/noise
+reduction are local-contrast/blur-blend approximations, sharpening radius is a
+kernel offset, horizon tilt is an edge-angle estimate — check the preview.
+Analysis runs on downscaled copies for speed; export is full-res.
+
+## How it decides
+
+- **Duplicates:** SHA-256 exact match, plus 8×8 average perceptual hash
+  (Hamming distance ≤ 6, similar aspect ratio) for resized/recompressed copies.
+  The highest-scoring copy is kept as good; the rest go to `duplicates/`.
+- **Quality score (0–100, shown per photo):** sharpness (Laplacian variance, 40 pts)
+  + exposure (brightness near mid-grey, 30 pts) + resolution (up to 8 MP, 30 pts).
+- **Review:** sharpness < 60 (blurry), brightness < 40 (very dark), or > 225 (overexposed).
+
+## Supported formats
+
+JPG, PNG, WebP, GIF, BMP (browser version). HEIC/HEIF are listed as skipped —
+convert to JPG first (e.g. macOS Preview → Export). Corrupt files are skipped.
+
+## Python backup version (local)
+
+`app.py` is the original local dashboard/CLI, kept as a backup:
+
+```bash
+cd photo-sorter
+pip3 install pillow
+python3 app.py            # http://127.0.0.1:8765
+python3 app.py --folder ~/Pictures/trip            # preview only
+python3 app.py --folder ~/Pictures/trip --sort     # copy into good/ duplicates/ review/
+```
+
+## Safety
+
+- Browser version: no photo uploads. Only external scripts are the official
+  Firebase 10.x compat SDKs from `gstatic.com` (auth + usage counts).
+- Python version binds to `127.0.0.1` only.
+- Originals untouched; output folders are never re-scanned; preview before sorting.
+
+## Security
+
+No website is 100% hack-proof; this is hardened as far as static GitHub
+Pages + Firebase allows:
+
+- **Content-Security-Policy** on both pages: scripts only from this site and
+  `www.gstatic.com` (official Firebase SDK), no inline scripts, no objects,
+  connections only to Firebase/Google endpoints. `referrer: no-referrer`.
+- **XSS:** filenames, emails and all Firestore data are HTML-escaped before
+  display; no `eval`. Filenames are sanitised (no path separators/traversal)
+  before writing sorted/ZIP/downloaded files.
+- **Login required** when Firebase is connected. Client-side admin check is
+  UI only — real enforcement is Firestore rules server-side.
+- **Admin needs a verified email** (client + rules), so nobody can sign up
+  with the admin's address first and claim admin. Users cannot promote
+  themselves or read anyone else's data; usage events must match the
+  writer's own uid/email, use a known event type, and stay small.
+- **Privacy:** usage events contain feature names + counts only — never
+  photo names, paths or content. Photos never leave the user's computer.
+- The Firebase web `apiKey` in `firebase-config.js` is **public by design**
+  (it identifies the project); security comes from Auth + Firestore rules,
+  not from hiding it. There are no secrets in this repo.
+- Client caps usage events at 300/session and debounces slider events.
+
+Remaining steps for the owner (console/account level, cannot be done in code):
+
+1. **Enable Firebase App Check** (reCAPTCHA v3) in the Firebase console and
+   enforce it for Firestore/Auth — blocks bots abusing the public config.
+2. **2FA** on the Google account that owns Firebase and on GitHub.
+3. Consider requiring **email verification for all users** before use, and
+   review Firebase Auth quotas / Firestore usage alerts as users grow.

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Sorter</title>
+<link rel="stylesheet" href="photo-sorter.css">
+</head>
+<body>
+<main>
+  <h1>📷 Photo Sorter</h1>
+  <p class="sub">Pick a folder of pictures. It finds duplicates and blurry/dark shots, keeps the best copy,
+  and copies everything sorted into <b>good/</b>, <b>duplicates/</b> and <b>review/</b> in your destination folder.
+  Click any photo to enhance it. Originals are never deleted or overwritten.</p>
+  <div class="authbar"><span id="authWho">Checking login…</span>
+    <span><a href="admin.html" id="adminLink" style="display:none">Admin dashboard</a>
+    <button id="logoutBtn" class="secondary" type="button" style="display:none;padding:7px 14px">Log out</button></span></div>
+  <div class="warn" id="localMode">Firebase not connected yet — local mode. The tool works on this
+  computer, login is disabled, and no usage data is sent anywhere. See SETUP_FIREBASE.md to connect.</div>
+  <div id="loginBox">
+    <h2 style="margin-top:0;text-transform:none">Log in to use Photo Sorter</h2>
+    <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+    <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="actions">
+      <button id="loginBtn" type="button">Log in</button>
+      <button id="signupBtn" class="secondary" type="button">Sign up</button>
+      <button id="resetBtn" class="secondary" type="button">Forgot password</button>
+    </div>
+    <p id="authMsg"></p>
+  </div>
+  <div class="privacy">🔒 Private by design: photos never leave your computer. All scanning, sorting and editing happens in this browser tab — nothing is uploaded. Only anonymous feature-usage counts (no photo names) are recorded when logged in.</div>
+  <div class="warn" id="fsWarn">Your browser doesn't support direct folder access (Chrome or Edge recommended).
+  You can still pick a source folder below, scan, edit, and download the sorted result as a ZIP file.</div>
+
+  <div class="picker">
+    <label for="srcBtn">1. Source folder — where your pictures are</label>
+    <button id="srcBtn" type="button">Choose source folder…</button>
+    <span class="folder-name" id="srcName">none chosen</span>
+    <input id="srcFallback" type="file" webkitdirectory multiple accept="image/*" hidden>
+    <div class="hint">JPG, PNG, WebP, GIF, BMP. HEIC can't be read by browsers yet — convert to JPG first.</div>
+  </div>
+
+  <div class="picker">
+    <label for="dstBtn">2. Destination folder — where sorted copies go</label>
+    <button id="dstBtn" type="button">Choose destination folder…</button>
+    <span class="folder-name" id="dstName">none chosen</span>
+    <div class="hint">Creates <b>good/</b>, <b>duplicates/</b>, <b>review/</b> (and <b>edited/</b> for enhanced copies) inside it.
+    Existing files are never overwritten — a number is added instead.</div>
+  </div>
+
+  <div class="actions">
+    <button id="scanBtn" type="button" disabled>Scan (preview)</button>
+    <button id="sortBtn" type="button" disabled>Sort — copy into destination</button>
+    <button id="batchBtn" class="secondary" type="button" disabled>✨ Auto-fix all good photos (recommendations)</button>
+  </div>
+  <p id="status"></p>
+  <div id="out"></div>
+</main>
+
+<div id="editor" role="dialog" aria-label="Photo editor">
+  <div class="editor-box">
+    <h2 id="editorTitle" style="margin-top:0;text-transform:none">Edit photo</h2>
+    <div id="recommendations"></div>
+    <div class="preset-row" id="presetRow" aria-label="Presets"></div>
+    <div class="compare" id="compare">
+      <canvas id="beforeCanvas"></canvas>
+      <div class="after-wrap" id="afterWrap"><canvas id="afterCanvas"></canvas></div>
+      <div class="thirds" id="thirds" style="display:none"></div>
+      <span class="tag before">Before</span><span class="tag after">After</span>
+      <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Before after comparison">
+    </div>
+    <div id="sliderGroups"></div>
+    <details open><summary>Tone curve (drag the points)</summary>
+      <div class="preset-row">
+        <button type="button" data-curve="linear">Linear</button>
+        <button type="button" data-curve="medium">Medium contrast</button>
+        <button type="button" data-curve="strong">Strong contrast</button>
+      </div>
+      <canvas id="curveCanvas" width="260" height="260"></canvas>
+    </details>
+    <details><summary>Crop, split toning &amp; finish</summary>
+      <div class="sliders">
+        <label>Crop preset
+          <select id="cropSelect">
+            <option value="original">Original</option><option value="1:1">1:1 Square</option>
+            <option value="4:5">4:5 Portrait</option><option value="3:2">3:2 Classic</option>
+            <option value="16:9">16:9 Wide</option>
+          </select></label>
+        <label>Split toning
+          <select id="splitSelect">
+            <option value="none">None</option><option value="teal-orange">Teal &amp; Orange</option>
+            <option value="warm-film">Warm Film</option><option value="cool-mood">Cool Mood</option>
+            <option value="sepia">Sepia</option>
+          </select></label>
+        <label><input type="checkbox" id="thirdsToggle"> Rule-of-thirds overlay</label>
+      </div>
+    </details>
+    <div class="actions">
+      <button id="autoBtn" type="button">✨ Auto Enhance</button>
+      <button id="applyRecsBtn" type="button">Apply all recommendations</button>
+      <button id="resetBtn" class="secondary" type="button">Reset</button>
+      <button id="saveEditBtn" type="button">Save edited copy</button>
+      <button id="closeEditorBtn" class="secondary" type="button">Close</button>
+    </div>
+    <p class="small">Non-destructive: saving writes a new JPG into <b>edited/</b> in your destination folder
+    (or downloads it if no destination is chosen). The original is untouched.
+    Pro tools: exposure, highlights/shadows/whites/blacks, clarity/texture, dehaze, vibrance,
+    temperature/tint, HSL colour mixer, tone curve, split toning, vignette, grain, sharpening,
+    noise reduction, straighten, crop presets with rule-of-thirds, Lightroom-style presets,
+    and a recommendation tool that analyses each photo and suggests fixes.</p>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

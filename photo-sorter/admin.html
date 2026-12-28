@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Sorter — Admin</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<main>
+  <h1>📊 Photo Sorter — Admin</h1>
+  <p class="sub">Usage monitoring. <a href="index.html">← Back to Photo Sorter</a>
+  <span id="who"></span> <button id="logoutBtn" class="secondary" style="display:none;padding:6px 12px">Log out</button></p>
+
+  <div class="warn" id="localMode">Firebase not connected yet — local mode. Connect it first
+  (see SETUP_FIREBASE.md): paste your config into firebase-config.js and your admin email
+  into ADMIN_EMAILS + firestore.rules.</div>
+
+  <div id="loginBox" style="display:none">
+    <h2>Admin log in</h2>
+    <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+    <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="loginBtn">Log in</button>
+    <p id="authMsg"></p>
+  </div>
+
+  <div id="denied" class="warn">Access denied — this account is not an admin.
+  Admins are the emails in ADMIN_EMAILS (firebase-config.js) or users with role "admin" in Firestore.</div>
+
+  <div id="dash" style="display:none">
+    <div class="cards" id="stats"></div>
+    <div class="grid2">
+      <div><h2>Feature usage (most used)</h2><canvas id="featureChart" width="520" height="360"></canvas></div>
+      <div><h2>Daily active users — last 14 days</h2><canvas id="dailyChart" width="520" height="360"></canvas></div>
+      <div><h2>Tools used (sliders)</h2><canvas id="toolChart" width="520" height="360"></canvas></div>
+      <div><h2>Presets applied</h2><canvas id="presetChart" width="520" height="360"></canvas></div>
+    </div>
+    <h2>Per-user activity</h2>
+    <div id="userTable"></div>
+    <h2>Recent events</h2>
+    <div id="recentTable"></div>
+    <p class="sub" id="loadNote"></p>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
