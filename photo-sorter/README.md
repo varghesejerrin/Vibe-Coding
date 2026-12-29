@@ -2,7 +2,12 @@
 
 **Your photos. Sorted. Beautifully.**
 
-Release: `v1.0.0-2026-12-28-tessavue` (2026-12-28)
+Release: `v1.0.0-2026-12-29` · PR28 (footer shows this on every page)
+
+> Release process: bump `TESSAVUE_RELEASE` in `design.js` (and the
+> `?v=` cache-bust on changed assets) on **every** release/PR merge,
+> so the footer/bottom badge always shows the latest build. Same
+> footer-version rule applies to the JJ stock dashboard.
 
 By Tesseract Photography — a KJV Holdings product.
 

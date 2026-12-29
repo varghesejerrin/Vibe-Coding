@@ -5,6 +5,28 @@
 (function () {
   "use strict";
 
+  /* Release footer — bump on EVERY release/PR merge so Jerrin can
+   * tell at a glance if he is on the latest build. Format:
+   * Tessavue v<version>-<date> · PR<number> */
+  var TESSAVUE_RELEASE = "Tessavue v1.0.0-2026-12-29 · PR28";
+  window.TESSAVUE_RELEASE = TESSAVUE_RELEASE;
+  document.querySelectorAll(".footer-inner").forEach(function (el) {
+    var s = document.createElement("span");
+    s.className = "release-version";
+    s.textContent = TESSAVUE_RELEASE;
+    s.style.opacity = ".65"; s.style.fontSize = ".85em"; s.style.whiteSpace = "nowrap";
+    el.appendChild(s);
+  });
+  /* Always-visible badge too: footer is login-gated, and the point is
+   * checking the build before/without logging in. */
+  {
+    var badge = document.createElement("div");
+    badge.className = "release-version";
+    badge.textContent = TESSAVUE_RELEASE;
+    badge.style.cssText = "position:fixed;left:12px;bottom:10px;opacity:.6;font-size:12px;z-index:5";
+    document.body.appendChild(badge);
+  }
+
   /* ----- scroll reveal ----- */
   var revealEls = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
@@ -60,8 +82,7 @@
   function openEditorSection(name) {
     var editor = document.getElementById("editor");
     if (!editor) { window.location.href = "editor.html?section=" + encodeURIComponent(name); return; }
-    if (!editor.classList.contains("open") &&
-        document.body.dataset.page !== "editor") {
+    if (!editor.classList.contains("open")) {
       pendingSection = name;
       var status = document.getElementById("status");
       if (status) {
@@ -72,9 +93,7 @@
       if (ws) ws.scrollIntoView({ behavior: "smooth" });
       return;
     }
-    var aliases = { effects: ["effects", "finish"], healing: ["masks"],
-      watermark: ["text"], recommendations: ["presets"] };
-    var names = aliases[name] || [name];
+    var names = name === "effects" ? ["effects", "finish"] : [name];
     var first = null;
     names.forEach(function (n) {
       var d = editor.querySelector('.editor-section[data-section="' + n + '"]');
@@ -83,14 +102,6 @@
         if (!first) first = d;
       }
     });
-    if (name === "healing") {
-      var healBtn = editor.querySelector('[data-pro-tool="heal"]');
-      if (healBtn && editor.classList.contains("open") &&
-          !editor.classList.contains("editor-locked")) healBtn.click();
-    }
-    document.querySelectorAll(".tool-palette-btn").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute("data-palette-section") === name);
-    });
     if (first) {
       window.setTimeout(function () {
         first.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -98,15 +109,6 @@
     }
   }
   window.PhotoSorterUI = { openEditorSection: openEditorSection };
-  document.querySelectorAll(".tool-palette-btn").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      openEditorSection(btn.getAttribute("data-palette-section"));
-    });
-  });
-  if (document.body.dataset.page === "editor") {
-    var qSection = new URLSearchParams(window.location.search).get("section");
-    if (qSection) window.setTimeout(function () { openEditorSection(qSection); }, 120);
-  }
 
   var editorEl = document.getElementById("editor");
   if (editorEl && "MutationObserver" in window) {
@@ -125,21 +127,6 @@
   var dropdowns = Array.prototype.slice.call(
     document.querySelectorAll(".has-dropdown"));
 
-  /* Burger menu (mobile) is a fixed full-height panel that scrolls
-   * itself. Do NOT lock html/body overflow: on iOS Safari that froze
-   * the whole page (menu included) when opened while scrolled.
-   * nav-locked is only a state marker now; it must always be cleared
-   * when the menu closes, by any path. */
-  function syncNavLock() {
-    var open = !!(navLinks && navLinks.classList.contains("mobile-open"));
-    document.documentElement.classList.toggle("nav-locked", open);
-    document.body.classList.toggle("nav-locked", open);
-    if (open && navLinks) navLinks.scrollTop = 0;
-  }
-  function forceUnlock() {
-    document.documentElement.classList.remove("nav-locked");
-    document.body.classList.remove("nav-locked");
-  }
   function closeDropdowns(except) {
     dropdowns.forEach(function (item) {
       if (item === except) return;
@@ -147,12 +134,10 @@
       var btn = item.querySelector(".nav-drop-btn");
       if (btn) btn.setAttribute("aria-expanded", "false");
     });
-    syncNavLock();
   }
   function closeMobileMenu() {
     if (navLinks) navLinks.classList.remove("mobile-open");
     if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
-    forceUnlock();
   }
 
   dropdowns.forEach(function (item) {
@@ -224,24 +209,9 @@
       navLinks.classList.toggle("mobile-open", willOpen);
       menuBtn.setAttribute("aria-expanded", String(willOpen));
       if (!willOpen) closeDropdowns(null);
-      syncNavLock();
     });
     navLinks.querySelectorAll(".nav-plain").forEach(function (link) {
       link.addEventListener("click", closeMobileMenu);
-    });
-    window.addEventListener("resize", function () {
-      if (window.innerWidth > 760) {
-        closeDropdowns(null);
-        closeMobileMenu();
-      }
-    });
-    window.addEventListener("orientationchange", function () {
-      closeDropdowns(null);
-      closeMobileMenu();
-    });
-    window.addEventListener("pageshow", function () {
-      closeDropdowns(null);
-      closeMobileMenu();
     });
   }
 

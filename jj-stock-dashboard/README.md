@@ -7,7 +7,7 @@ Private stock dashboard for Jerrin and Jobin. NYSE board feel, Apple style.
 - Security: no amounts, quantities or holdings in this public repo. Data lives in Firestore `jj_dashboard/current`, readable only by the two allowlisted verified emails (see `firestore.rules`). Firebase web config is public by design; rules + Auth are the security.
 - Sections: Jobin only (J) and Mutual (JJ, split 50/50), with summary cards for Jobin total and Jerrin half-mutual.
 - Updates: EOD refresh writes a new `jj_dashboard/current` document; see `SETUP.md`.
-- Releases: date + name tags, changelog updated every release.
+- Releases: date + name tags, changelog updated every release. Bump the footer release number in `index.html` on every release/PR merge so the latest build is visible at the bottom.
 
 ## Keys & data
 - No amounts/holdings in GitHub. All dashboard data is pulled via the Firebase/Firestore API only after allowlisted login.
