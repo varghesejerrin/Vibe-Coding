@@ -22,6 +22,7 @@ let photos = [];             // analyzed results
 let skipped = [];
 let lastScanInfo = null;   // {found, attempted, breakdown} for the summary line
 let editing = null;          // photo currently in editor
+let lastAutoPlan = null;     // per-photo Auto Enhance reasons shown in Editor
 let editSettings = null;
 
 const $ = id => document.getElementById(id);
@@ -795,18 +796,29 @@ async function analyze(file) {
 /* Histogram / colour / composition analysis for the recommendation tool. */
 function photoStats(bitmap, gray, sw, sh) {
   const data = grayCanvas(bitmap, 128, 128);
-  let clipHi = 0, clipLo = 0, satSum = 0, rSum = 0, gSum = 0, bSum = 0;
-  let greenBlue = 0, warmSkin = 0, n = data.length / 4;
+  let clipHi = 0, clipLo = 0, nearHi = 0, nearLo = 0, channelClip = 0;
+  let satSum = 0, rSum = 0, gSum = 0, bSum = 0;
+  let greenBlue = 0, warmSkin = 0, greenPx = 0, bluePx = 0, n = data.length / 4;
+  /* Near-neutral midtones are the honest white-balance reference:
+   * a blue sky or green lawn must not be "corrected" away. */
+  let neuR = 0, neuG = 0, neuB = 0, neuN = 0;
   const lums = [];
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i], g = data[i+1], b = data[i+2];
     const lum = 0.299*r + 0.587*g + 0.114*b; lums.push(lum);
     if (lum > 250) clipHi++; if (lum < 5) clipLo++;
+    if (lum > 235) nearHi++; if (lum < 22) nearLo++;
+    if (r > 250 || g > 250 || b > 250) channelClip++;
     const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
     satSum += mx === 0 ? 0 : (mx - mn) / mx;
     rSum += r; gSum += g; bSum += b;
     if ((g > r && g > b) || (b > r && b > g)) greenBlue++;
-    if (r > g && g > b && r - b > 25 && r > 90) warmSkin++;
+    if (g > r && g > b) greenPx++; if (b > r && b > g) bluePx++;
+    /* Strict skin-like test: beige walls / warm backgrounds must not
+     * count as a face (that would meter exposure for the wall). */
+    if (r > 55 && r < 252 && r > g*1.08 && g > b*1.04 && r - b > 18 && r - b < 115) warmSkin++;
+    const satPx = mx === 0 ? 0 : (mx - mn) / mx;
+    if (satPx < 0.14 && lum > 35 && lum < 220) { neuR += r; neuG += g; neuB += b; neuN++; }
   }
   const mean = lums.reduce((a,v)=>a+v,0)/n;
   const contrast = Math.sqrt(lums.reduce((a,v)=>a+(v-mean)**2,0)/n); // luminance std-dev
@@ -823,6 +835,44 @@ function photoStats(bitmap, gray, sw, sh) {
     if (x > sw/3 && x < 2*sw/3 && y > sh/3 && y < 2*sh/3) { centre += v; cn++; }
     else { edge += v; en++; }
   }
+  /* Subject metering (no ML, nothing leaves the device): weight each
+   * pixel by centre bias + local detail (saliency) + skin-like colour
+   * + saturation, so exposure follows the subject a photographer
+   * would meter for — not a bright sky or dark foreground. */
+  const W = 128, H = 128;
+  let subW = 0, subLum = 0, subSat = 0, subSkin = 0, cenX = 0, cenY = 0, salTotal = 0, salCentre = 0;
+  let edgeLumSum = 0, edgeN = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, r = data[i], g = data[i+1], b = data[i+2];
+    const lum = lums[y * W + x];
+    const dx = (x / (W - 1)) * 2 - 1, dy = (y / (H - 1)) * 2 - 1;
+    const centreBias = Math.exp(-(dx*dx + dy*dy) * 1.15);
+    const gx = Math.abs(lums[y*W + Math.min(W-1,x+1)] - lums[y*W + Math.max(0,x-1)]);
+    const gy = Math.abs(lums[Math.min(H-1,y+1)*W + x] - lums[Math.max(0,y-1)*W + x]);
+    const detail = Math.min(1, (gx + gy) / 90);
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+    const satPx = mx === 0 ? 0 : (mx - mn) / mx;
+    const skin = (r > 55 && r < 252 && r > g*1.08 && g > b*1.04 && r - b > 18 && r - b < 115) ? 1 : 0;
+    /* Tiny base weight: a bright background must not outvote the
+     * darker centred subject (backlit portraits). */
+    const weight = 0.015 + centreBias * (0.05 + detail * 1.4 + skin * 2.2 + satPx * 0.25);
+    subW += weight; subLum += lum * weight; subSat += satPx * weight;
+    subSkin += skin * weight;
+    /* Centroid from saliency alone (no centre bias), so a uniform
+     * frame does not fake a "centred subject" vignette. */
+    const sal = detail * 1.5 + skin * 2 + satPx * 0.4;
+    cenX += (x/(W-1)) * sal; cenY += (y/(H-1)) * sal; salTotal += sal;
+    if (Math.abs(dx) < 0.55 && Math.abs(dy) < 0.55) salCentre += sal;
+    if (x < W*0.14 || x > W*0.86 || y < H*0.14 || y > H*0.86) { edgeLumSum += lum; edgeN++; }
+  }
+  const subjectLum = subW ? subLum / subW : mean;
+  const subjectSat = subW ? subSat / subW : 0;
+  const subjectSkinPct = subW ? subSkin / subW * 100 : 0;
+  const centroidDist = salTotal > 20 ? Math.hypot(cenX/salTotal - 0.5, cenY/salTotal - 0.5) : 0.5;
+  const salCentreShare = salTotal > 20 ? salCentre / salTotal : 0;
+  const edgeLum = edgeN ? edgeLumSum / edgeN : mean;
+  const sortedLums = [...lums].sort((a,b) => a-b);
+  const pct = q => sortedLums[Math.min(n-1, Math.max(0, Math.floor(q*n)))];
   // horizon tilt estimate: dominant near-horizontal edge angle (Sobel, approx)
   const bins = new Array(21).fill(0);
   for (let y = 1; y < sh-1; y += 2) for (let x = 1; x < sw-1; x += 2) {
@@ -836,6 +886,8 @@ function photoStats(bitmap, gray, sw, sh) {
   }
   const bestBin = bins.indexOf(Math.max(...bins));
   const horizonTilt = bins[bestBin] > 0 ? bestBin - 10 : 0;
+  const horizonTotal = bins.reduce((a,v)=>a+v,0);
+  const horizonConfidence = horizonTotal ? bins[bestBin] / horizonTotal : 0;
   return {
     clipHiPct: Math.round(clipHi/n*1000)/10, clipLoPct: Math.round(clipLo/n*1000)/10,
     saturation: Math.round(satSum/n*100), contrast: Math.round(contrast),
@@ -843,8 +895,23 @@ function photoStats(bitmap, gray, sw, sh) {
     castG: Math.round((gSum/Math.max(1,(rSum+bSum)/2))*100)/100,
     noise: Math.round(noise*10)/10,
     centreEdge: Math.round(((centre/Math.max(1,cn)) - (edge/Math.max(1,en)))) ,
-    greenBluePct: Math.round(greenBlue/n*100), warmSkinPct: Math.round(warmSkin/n*100),
-    horizonTilt,
+    greenBluePct: Math.round(greenBlue/n*100), greenPct: Math.round(greenPx/n*100), bluePct: Math.round(bluePx/n*100), warmSkinPct: Math.round(warmSkin/n*100),
+    horizonTilt, horizonConfidence: Math.round(horizonConfidence*100)/100,
+    /* photographer metering: subject vs whole-frame, histogram zones */
+    meanLum: Math.round(mean), medianLum: Math.round(pct(0.5)),
+    p5: Math.round(pct(0.05)), p25: Math.round(pct(0.25)),
+    p75: Math.round(pct(0.75)), p95: Math.round(pct(0.95)),
+    dynamicRange: Math.round(pct(0.95) - pct(0.05)),
+    nearHiPct: Math.round(nearHi/n*1000)/10, nearLoPct: Math.round(nearLo/n*1000)/10,
+    channelClipPct: Math.round(channelClip/n*1000)/10,
+    subjectLum: Math.round(subjectLum), subjectSat: Math.round(subjectSat*100),
+    subjectSkinPct: Math.round(subjectSkinPct*10)/10,
+    subjectCentred: Math.round(Math.max(0, 1 - centroidDist*2.2) * Math.min(1, salCentreShare*1.6) * 100),
+    edgeLum: Math.round(edgeLum),
+    backlit: Math.round(edgeLum - subjectLum),
+    neutralPct: Math.round(neuN/n*100),
+    neutralRB: neuN > 40 ? Math.round((neuR/Math.max(1,neuB))*100)/100 : null,
+    neutralG: neuN > 40 ? Math.round((neuG/Math.max(1,(neuR+neuB)/2))*100)/100 : null,
   };
 }
 
@@ -861,51 +928,129 @@ function bestPreset(p) {
   if (st.saturation < 12) return "B&W Pro";
   return "Wedding Soft";
 }
-/* Plain-English recommendations, each with a one-click settings patch. */
+/* Photographer Auto Enhance: every photo gets its own plan from its
+ * subject metering, histogram zones, neutral white balance, colour,
+ * detail/noise and quality — never one fixed recipe. Each step shows
+ * the reason and the exact settings, and can be applied on its own.
+ * RAW previews are edited more gently (the preview is already a
+ * camera-rendered JPEG; originals are never touched). */
+const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function autoEnhancePlan(p) {
+  const st = p.stats || {};
+  const raw = !!p.isRaw;
+  const strength = raw ? 0.72 : 1;              // gentler on RAW previews
+  const adj = v => Math.round(v * strength);
+  const portrait = (st.subjectSkinPct || 0) > 7 || st.warmSkinPct > 16;
+  const landscape = !portrait && st.greenBluePct > 42 &&
+    !((st.castRB < 0.75 || st.castRB > 1.45) && (st.greenPct || 0) < 30); // extreme cast != landscape
+  const scene = portrait ? "portrait / skin tones" : landscape ? "landscape / foliage-sky" : "general scene";
+  const subject = st.subjectLum != null ? st.subjectLum : p.brightness;
+  const steps = [];
+  const add = (text, patch) => { if (patch && Object.keys(patch).length) steps.push({ text, patch }); };
+
+  /* 1 · Exposure for the subject, protecting clipped highlights. */
+  const target = portrait ? 128 : landscape ? 118 : 122;
+  let ev = Math.log2((target + 10) / (Math.max(12, subject) + 10)) * 0.8;
+  if (st.clipHiPct > 2) ev = Math.min(ev, 0.15);          // don't blow highlights further
+  if (st.backlit > 35) ev = Math.min(ev, 0.45);           // backlit: shadows do the work
+  ev = clampNum(Math.round(ev * strength * 20) / 20, -0.9, 1.1);
+  if (Math.abs(ev) >= 0.1) add(
+    "Subject metering " + Math.round(subject) + "/255 (" + scene + ", frame mean " +
+    (st.meanLum != null ? st.meanLum : Math.round(p.brightness)) + ") — exposure " +
+    (ev > 0 ? "+" : "") + ev.toFixed(2) + " EV" +
+    (st.backlit > 35 ? ", backlit so kept modest" : ""), { exposure: ev });
+
+  /* 2 · Tone zones: recover highlights, open shadows, set endpoints. */
+  const highlights = -adj(clampNum(st.clipHiPct * 7 + (st.nearHiPct || 0) * 1.1 +
+    Math.max(0, (st.backlit || 0) - 35) * 0.35 + Math.max(0, (st.p95 || 0) - 215) * 0.7, 0, 68));
+  const shadows = adj(clampNum(st.clipLoPct * 3.5 + Math.max(0, target - subject) * 0.35 +
+    Math.max(0, (st.backlit || 0) - 20) * 0.5, 0, 58));
+  const whites = st.p95 > 246 ? -adj(18) : st.p95 < 205 ? adj(14) : 0;
+  const blacks = st.p5 > 42 ? -adj(16) : st.clipLoPct > 6 ? adj(10) : 0;
+  if (highlights || shadows || whites || blacks) add(
+    "Histogram zones p5 " + st.p5 + " · median " + st.medianLum + " · p95 " + st.p95 +
+    " (clipped hi " + st.clipHiPct + "% / lo " + st.clipLoPct + "%) — highlights " + highlights +
+    ", shadows +" + shadows + ", whites " + whites + ", blacks " + blacks,
+    { highlights, shadows, whites, blacks });
+
+  /* 3 · Contrast curve from dynamic range, not a fixed punch. */
+  let contrast = 100, curve = "linear";
+  if (st.dynamicRange < 105 || st.contrast < 36) { contrast = 100 + adj(13); curve = "medium"; }
+  else if (st.dynamicRange < 150) { contrast = 100 + adj(7); curve = "medium"; }
+  else if (st.dynamicRange > 215 && st.contrast > 68) { contrast = 100 - adj(5); }
+  const dehaze = (st.p5 > 38 && st.contrast < 42) ? adj(16) : 0;
+  if (contrast !== 100 || dehaze) add(
+    "Dynamic range " + st.dynamicRange + ", contrast " + st.contrast + " — contrast " + contrast +
+    (curve === "medium" ? " + medium S-curve" : ", linear curve kept") +
+    (dehaze ? ", dehaze +" + dehaze + " (lifted blacks / haze)" : ""),
+    { contrast, curve, dehaze });
+
+  /* 4 · White balance from near-neutral pixels; preserve golden light. */
+  const rb = st.neutralRB != null ? st.neutralRB : st.castRB;
+  const gCast = st.neutralG != null ? st.neutralG : st.castG;
+  const golden = rb > 1.22 && st.saturation > 30;
+  const wbKeep = golden ? 0.45 : portrait ? 0.65 : 0.75;
+  const temperature = adj(clampNum(-46 * Math.log2(Math.max(0.4, rb)) * wbKeep, -20, 20));
+  const tint = adj(clampNum(42 * Math.log2(Math.max(0.6, gCast)) * wbKeep, -18, 18));
+  if (Math.abs(temperature) >= 4 || Math.abs(tint) >= 4) add(
+    "White balance from " + (st.neutralRB != null ? st.neutralPct + "% neutral pixels" : "frame colour") +
+    " (R/B " + rb + ", green " + gCast + ") — temperature " + temperature + ", tint " + tint +
+    (golden ? " (golden light partly preserved)" : ""), { temperature, tint });
+
+  /* 5 · Colour: vibrance first, saturation protects skin / vivid scenes. */
+  const sat = st.saturation;
+  const vibrance = adj(sat < 16 ? 30 : sat < 26 ? 20 : sat < 40 ? 10 : sat > 60 ? -8 : 4);
+  const saturation = portrait ? 97 : sat > 58 ? 93 : sat < 16 ? 103 : 100;
+  const hsl = portrait && sat > 34 ? { orange: { sat: -8 } }
+    : landscape ? { green: { sat: adj(12) }, blue: { sat: adj(10), lum: -4 } } : null;
+  add("Colour saturation " + sat + "% (subject " + (st.subjectSat != null ? st.subjectSat : sat) +
+    "%) — vibrance " + (vibrance > 0 ? "+" : "") + vibrance + ", saturation " + saturation +
+    (portrait ? " (skin protected)" : landscape ? " + foliage/sky HSL" : ""),
+    hsl ? { vibrance, saturation, hsl } : { vibrance, saturation });
+
+  /* 6 · Detail: clarity/texture by subject, sharpening vs noise/quality. */
+  const noisy = st.noise > 13, soft = p.sharpness < 160;
+  const clarity = adj(portrait ? -6 : landscape ? 20 : soft ? 12 : 8);
+  const texture = adj(portrait ? -8 : landscape ? 14 : 5);
+  const noise = adj(noisy ? clampNum(18 + st.noise, 0, 48) : subject < 70 ? 14 : 0);
+  let sharpness = soft ? 42 : p.sharpness < 420 ? 30 : 18;
+  if (noisy) sharpness = Math.min(sharpness, 22);          // don't sharpen grain
+  if (p.megapixels < 2) sharpness = Math.min(sharpness, 24);
+  sharpness = adj(sharpness);
+  add("Quality sharpness " + Math.round(p.sharpness) + ", noise " + st.noise + ", " + p.megapixels +
+    "MP" + (raw ? " RAW preview (gentler)" : "") + " — clarity " + clarity + ", texture " + texture +
+    ", sharpen " + sharpness + (noise ? ", noise reduction " + noise : ""),
+    { clarity, texture, sharpness, noise });
+
+  /* 7 · Finish: subtle vignette only for a centred subject. */
+  const vignette = (st.subjectCentred >= 62 && (st.edgeLum || 0) >= subject - 12) ? adj(15) : 0;
+  if (vignette) add("Subject centred (" + st.subjectCentred + "%) — subtle vignette " + vignette +
+    " to hold the eye", { vignette });
+  if (Math.abs(st.horizonTilt) >= 2 && Math.abs(st.horizonTilt) <= 6 &&
+      (st.horizonConfidence || 0) >= 0.42)
+    add("Horizon tilt ~" + st.horizonTilt + "° (confidence " +
+      Math.round(st.horizonConfidence * 100) + "%) — straighten " + (-st.horizonTilt) + "°",
+      { straighten: -st.horizonTilt });
+
+  let settings = defaultSettings();
+  for (const step of steps) settings = applyPatch(settings, step.patch);
+  const summary = scene + " · subject " + Math.round(subject) + "/255 · EV " +
+    (settings.exposure > 0 ? "+" : "") + settings.exposure.toFixed(2) +
+    " · hi " + settings.highlights + " / sh +" + settings.shadows +
+    " · WB " + settings.temperature + "/" + settings.tint +
+    " · vibrance " + settings.vibrance + " · clarity " + settings.clarity +
+    " · sharpen " + settings.sharpness + (raw ? " · RAW-gentle" : "");
+  return { scene, subject, steps, settings, summary };
+}
 function recommendations(p) {
-  const st = p.stats, recs = [];
-  if (st.clipHiPct > 2) recs.push({ text: "Highlights clipped " + st.clipHiPct + "% — reduce highlights −" + Math.min(60, Math.round(st.clipHiPct*6)),
-    patch: { highlights: -Math.min(60, Math.round(st.clipHiPct*6)), whites: -20 } });
-  if (st.clipLoPct > 3) recs.push({ text: "Shadows crushed " + st.clipLoPct + "% — lift shadows +" + Math.min(50, Math.round(st.clipLoPct*4)),
-    patch: { shadows: Math.min(50, Math.round(st.clipLoPct*4)), blacks: 15 } });
-  if (p.brightness < 95) recs.push({ text: "Underexposed (brightness " + Math.round(p.brightness) + ") — exposure +" + (Math.min(1.2,(120-p.brightness)/70)).toFixed(1),
-    patch: { exposure: Math.round(Math.min(1.2,(120-p.brightness)/70)*10)/10 } });
-  if (p.brightness > 175) recs.push({ text: "Overexposed (brightness " + Math.round(p.brightness) + ") — exposure −" + (Math.min(1,(p.brightness-150)/80)).toFixed(1),
-    patch: { exposure: -Math.round(Math.min(1,(p.brightness-150)/80)*10)/10 } });
-  if (st.castRB < 0.88) recs.push({ text: "Blue colour cast — warm temperature +12", patch: { temperature: 12 } });
-  if (st.castRB > 1.3) recs.push({ text: "Strong warm/orange cast — cool temperature −12", patch: { temperature: -12 } });
-  if (st.castG > 1.12) recs.push({ text: "Green tint — magenta tint +10", patch: { tint: 10 } });
-  if (st.contrast < 38) recs.push({ text: "Low contrast (" + st.contrast + ") — medium tone curve + clarity +15",
-    patch: { curve: "medium", clarity: 15 } });
-  if (st.saturation < 18 && p.brightness >= 60) recs.push({ text: "Colours look flat (saturation " + st.saturation + "%) — vibrance +25",
-    patch: { vibrance: 25 } });
-  if (st.saturation > 55) recs.push({ text: "Colours may be oversaturated (" + st.saturation + "%) — saturation −10",
-    patch: { saturation: 90 } });
-  if (p.sharpness < 150) recs.push({ text: "Soft (sharpness " + Math.round(p.sharpness) + ") — sharpen +40, clarity +20",
-    patch: { sharpness: 40, clarity: 20 } });
-  if (st.noise > 14) recs.push({ text: "Visible grain/noise — noise reduction 35 (softens slightly)",
-    patch: { noise: 35 } });
-  if (Math.abs(st.horizonTilt) >= 2) recs.push({ text: "Horizon may be tilted ~" + st.horizonTilt + "° — straighten " + (-st.horizonTilt) + "° (check preview)",
-    patch: { straighten: -st.horizonTilt } });
-  if (st.centreEdge < -25) recs.push({ text: "Subject area darker than edges — lift shadows +20 and add vignette to draw the eye in",
-    patch: { shadows: 20, vignette: 25 } });
-  if (p.megapixels < 2) recs.push({ text: "Low resolution (" + p.megapixels + "MP) — fine for phone/social, avoid large prints", patch: null });
-  if (!recs.length) recs.push({ text: "Looks well-exposed and sharp — a light auto-enhance is all it needs", patch: null });
+  const plan = autoEnhancePlan(p);
+  const recs = [...plan.steps];
+  if (p.megapixels < 2) recs.push({ text: "Low resolution (" + p.megapixels +
+    "MP) — fine for phone/social, avoid large prints", patch: null });
+  if (p.isRaw) recs.push({ text: "RAW preview analysed — enhanced copy saves as JPG, original RAW untouched", patch: null });
   return recs;
 }
-function recommendedSettings(p) {
-  let s = autoSettings(p);
-  for (const r of recommendations(p)) {
-    if (!r.patch) continue;
-    const patch = { ...r.patch };
-    // stacked recommendations: keep the stronger adjustment, don't weaken it
-    for (const k of ["shadows","highlights","clarity","sharpness","vignette"])
-      if (patch[k] !== undefined && Math.abs(s[k]) > Math.abs(patch[k])) delete patch[k];
-    s = applyPatch(s, patch);
-  }
-  return s;
-}
-
+function recommendedSettings(p) { return autoEnhancePlan(p).settings; }
 
 function hamming(a, b) { let x = a ^ b, c = 0; while (x) { c += Number(x & 1n); x >>= 1n; } return c; }
 
@@ -1069,6 +1214,7 @@ function render() {
         p.previewWidth + "×" + p.previewHeight + "</span>" : "") +
       "<br><span class=score>Grade " + photoGrade(p) + " · Score " + p.score + "/100</span> · " +
       p.megapixels + (p.isRaw ? "MP preview" : "MP") + "<br>Sharp " + p.sharpness + " · Bright " + p.brightness + "<br>" + esc(p.reason) +
+      '<br><span class="auto-plan">✨ ' + esc(autoEnhancePlan(p).summary) + "</span>" +
       "</div></div>").join("") + "</div>").join("") +
     (skipped.length ? "<h2>Skipped (" + skipped.length + ")</h2>" +
       Object.entries(groups).sort((a, g) => g[1].length - a[1].length).map(([reason, names]) =>
@@ -1323,13 +1469,7 @@ function defaultSettings() {
     straighten: 0, crop: "original", curve: "linear",
     curvePoints: CURVES.linear.map(p => [...p]), split: "none", hsl };
 }
-function autoSettings(photo) {
-  const s = defaultSettings();
-  s.brightness = Math.max(85, Math.min(135, Math.round(100 * 128 / Math.max(30, photo.brightness))));
-  s.contrast = 112; s.saturation = 112; s.vibrance = 14; s.sharpness = 35;
-  s.clarity = 12; s.temperature = 6;
-  return s;
-}
+function autoSettings(photo) { return autoEnhancePlan(photo).settings; }
 function applyPatch(s, patch) {
   const out = JSON.parse(JSON.stringify(s));
   for (const [k, v] of Object.entries(patch)) {
@@ -1533,7 +1673,10 @@ function buildPresets() {
 }
 function buildRecommendations() {
   const recs = recommendations(editing);
-  $("recommendations").innerHTML =
+  const applied = lastAutoPlan && lastAutoPlan.name === editing.name
+    ? '<div class="auto-applied"><b>✨ Auto Enhance applied — ' + esc(lastAutoPlan.summary) +
+      '</b><br><span class="small">Per-photo plan below; tweak any slider, or tap Done.</span></div>' : "";
+  $("recommendations").innerHTML = applied +
     '<span class="grade">Grade ' + photoGrade(editing) + "</span> · Score " + editing.score +
     "/100 · Suggested preset: <b>" + bestPreset(editing) + "</b>" +
     ' <span class="rec-actions"><button type="button" class="rec-apply-all" data-rec-all="1">Apply all recommendations</button>' +
@@ -1655,8 +1798,10 @@ window.addEventListener("pointerup", () => dragPoint = -1);
 
 function applyAutoEnhance() {
   if (!editing) { status("Open a photo first, then tap Auto Enhance."); return; }
-  editSettings = autoSettings(editing); syncEditor();
-  status("✨ Auto Enhance applied to " + editing.name + " — tweak any slider, or tap Done.");
+  const plan = autoEnhancePlan(editing);
+  lastAutoPlan = { name: editing.name, summary: plan.summary };
+  editSettings = plan.settings; syncEditor(); buildRecommendations();
+  status("✨ Auto Enhance " + editing.name + ": " + plan.summary + " — tweak any slider, or tap Done.");
   trackUsage("auto_enhance", {});
 }
 on("autoBtn", "onclick", applyAutoEnhance);
@@ -1668,7 +1813,7 @@ async function autoEnhanceFiles(chosen, label) {
   const where = destHandle ? "edits/ in " + destHandle.name : "a ZIP download (tessavue-auto-enhanced.zip)";
   if (!confirm("✨ Auto-enhance " + chosen.length + " " + label + " photo" +
       (chosen.length === 1 ? "" : "s") + "? Each photo is analysed on its own " +
-      "(exposure, colour, sharpness + recommendations), saving copies to " + where +
+      "(subject metering, lighting, white balance, colour, detail), saving copies to " + where +
       ". Originals are never overwritten.")) return;
   const btns = document.querySelectorAll(".auto-batch-btn");
   btns.forEach(b => b.disabled = true);
@@ -1677,7 +1822,9 @@ async function autoEnhanceFiles(chosen, label) {
     status("✨ Auto-enhancing… " + (++done) + " / " + chosen.length + " — " + f.name);
     try {
       const photo = await analyze(f);
-      const blob = await editedBlob(photo, recommendedSettings(photo));
+      const plan = autoEnhancePlan(photo);
+      status("✨ Auto-enhancing " + done + " / " + chosen.length + " — " + f.name + ": " + plan.summary);
+      const blob = await editedBlob(photo, plan.settings);
       if (destHandle) await writeToDest("edits", safeName(editedName(f.name)), blob);
       else entries.push({ path: "edits/" + safeName(editedName(f.name)), blob });
     } catch (e) { failed++; }
@@ -1728,7 +1875,7 @@ on("batchBtn", "onclick", async () => {
   const where = destHandle ? "enhanced/ in " + destHandle.name
     : "a ZIP download (tessavue-enhanced.zip, enhanced/ inside)";
   if (!confirm("✨ Auto Enhance " + good.length + " good photo" + (good.length === 1 ? "" : "s") +
-      "? Each is analysed on its own (exposure, colour, sharpness + recommendations), " +
+      "? Each is analysed on its own (subject, lighting, white balance, colour, detail), " +
       "saving enhanced copies to " + where + ". Originals are never overwritten.")) return;
   const btn = $("batchBtn");
   const entries = []; let done = 0, failed = 0;
@@ -1740,9 +1887,10 @@ on("batchBtn", "onclick", async () => {
         destHandle && done ? done + " enhanced copies already saved to enhanced/ in " + destHandle.name + " stay there."
         : !destHandle ? "No ZIP was downloaded." : ""); return; }
     btn.textContent = "✨ Enhancing… " + (done + 1) + " / " + good.length;
-    progressUpdate(done, good.length, "Enhancing", p.name); await yieldFrame();
+    const plan = autoEnhancePlan(p);
+    progressUpdate(done, good.length, "Enhancing", p.name + " · " + plan.summary); await yieldFrame();
     try {
-      const blob = await editedBlob(p, recommendedSettings(p));
+      const blob = await editedBlob(p, plan.settings);
       if (destHandle) await writeToDest("enhanced", safeName(editedName(p.name)), blob);
       else entries.push({ path: "enhanced/" + safeName(editedName(p.name)), blob });
     } catch (e) { failed++; }
