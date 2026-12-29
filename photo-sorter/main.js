@@ -332,6 +332,7 @@ if (window.PSAuth) {
 
 /* ---------- working progress (scan / sort / auto-fix) ---------- */
 let workCancelled = false;
+let currentWork = null; // {stage, done, total, partialNote} for cancel confirm/reset
 const yieldFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 function updateSortFlow() {
   const scan = $("scanBtn"), sort = $("sortBtn"), hint = $("sortHint");
@@ -340,7 +341,7 @@ function updateSortFlow() {
   const hasSource = attemptable > 0, scanned = photos.length > 0;
   scan.disabled = !hasSource;
   scan.textContent = scanned ? "Step 3 · Scan again (preview)" : "Step 3 · Scan photos (preview)";
-  sort.classList.toggle("sort-ready", hasSource && (scanned || !!destHandle));
+  sort.classList.toggle("sort-ready", scanned);
   if (scanned) {
     sort.disabled = false;
     sort.textContent = destHandle ? "Step 4 · Sort now → copy to " + destHandle.name
@@ -348,15 +349,11 @@ function updateSortFlow() {
     if (hint) hint.textContent = "Scan complete — " + photos.length + " photos ready. Tap Sort now" +
       (destHandle ? " to copy them into good/ duplicates/ review/ in " + destHandle.name + "."
                   : " to download the sorted ZIP (or choose a destination folder first).");
-  } else if (hasSource && destHandle) {
-    sort.disabled = false;
-    sort.textContent = "Step 3+4 · Scan + Sort now → " + destHandle.name;
-    if (hint) hint.textContent = "Source and destination chosen. Tap Scan + Sort now to do both in one flow, or Scan first to preview.";
   } else {
     sort.disabled = true;
     sort.textContent = "Step 4 · Sort now — scan first";
     if (hint) hint.textContent = hasSource
-      ? "Source chosen. Tap Scan photos to preview, then Sort now. Choose a destination first if you want Scan + Sort in one tap."
+      ? "Step 3: tap Scan photos (preview) first. Step 4 Sort now unlocks only after the scan finishes."
       : sourceFiles.length
         ? "None of the " + sourceFiles.length + " files found can be scanned — see the breakdown below."
         : "Choose a source folder to start. Destination is optional — without one, Sort downloads a ZIP.";
@@ -368,6 +365,7 @@ function setWorkButtons(busy) {
   if (!busy) updateSortFlow();
 }
 function progressUpdate(done, total, stage, file) {
+  if (currentWork) { currentWork.done = done; currentWork.total = total; }
   const box = $("workProgress"); if (!box) { status(stage + " " + done + " / " + total); return; }
   const pct = total ? Math.min(100, Math.round(done / total * 100)) : 100;
   box.hidden = false; box.style.display = "block"; box.classList.toggle("done", pct >= 100);
@@ -380,8 +378,10 @@ function progressUpdate(done, total, stage, file) {
   $("workLeft").textContent = (100 - pct) + "% left";
   status(stage + " " + done + " / " + total + " · " + pct + "% done · " + (100 - pct) + "% left");
 }
-async function progressStart(stage, total) {
-  workCancelled = false; setWorkButtons(true);
+async function progressStart(stage, total, partialNote) {
+  workCancelled = false;
+  currentWork = { stage, done: 0, total, partialNote: partialNote || "" };
+  setWorkButtons(true);
   if ($("workCancel")) $("workCancel").style.display = "";
   progressUpdate(0, total, stage, "Starting…");
   const box = $("workProgress");
@@ -390,16 +390,47 @@ async function progressStart(stage, total) {
 }
 function progressEnd(stage, total, msg) {
   progressUpdate(total, total, stage, "Complete");
+  currentWork = null;
   if ($("workCancel")) $("workCancel").style.display = "none";
   setWorkButtons(false); if (msg) status(msg);
 }
-function progressCancelled(done, total, stage) {
-  progressUpdate(done, total, stage + " cancelled", "Stopped — finished photos stay as they are");
-  if ($("workCancel")) $("workCancel").style.display = "none";
-  setWorkButtons(false);
-  status(stage + " cancelled at " + done + " / " + total + ". Originals untouched.");
+/* Cancel = full reset to the pre-work state. Folder choices are kept
+ * (re-picking 900 RAW files would be punishment), but every trace of
+ * the cancelled run goes: progress card, counts, results, scan state.
+ * Buttons return to initial — Step 3 Scan enabled, Step 4 locked
+ * until a fresh scan completes. Copies already written cannot be
+ * undone from the browser, so they are named in the status line. */
+function resetAfterCancel(stage, done, total, partialNote) {
+  photos.forEach(p => { if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} } });
+  photos = []; skipped = []; lastScanInfo = null;
+  workCancelled = false; currentWork = null;
+  if ($("out")) $("out").innerHTML = "";
+  const box = $("workProgress");
+  if (box) {
+    box.hidden = true; box.style.display = "none"; box.classList.remove("done");
+    $("workStage").textContent = "Working…"; $("workFile").textContent = "Starting…";
+    $("workPct").textContent = "0%"; $("workBar").style.width = "0%";
+    $("workBarWrap").setAttribute("aria-valuenow", 0);
+    $("workCount").textContent = "0 of 0 photos"; $("workLeft").textContent = "100% left";
+  }
+  if ($("workCancel")) $("workCancel").style.display = "";
+  if ($("batchBtn")) $("batchBtn").textContent = "✨ Auto Enhance good photos";
+  setWorkButtons(false); // -> updateSortFlow: Step 3 on, Step 4 locked
+  status(stage + " cancelled at " + done + " / " + total + " — reset to start. " +
+    (partialNote ? partialNote + " " : "") +
+    "Originals untouched. Source/destination kept — tap Step 3 · Scan photos to start again.");
 }
-on("workCancel", "onclick", () => { workCancelled = true; status("Cancelling after current photo…"); });
+function progressCancelled(done, total, stage, partialNote) {
+  resetAfterCancel(stage, done, total, partialNote);
+}
+on("workCancel", "onclick", () => {
+  if (currentWork && currentWork.done > 0 && currentWork.partialNote) {
+    if (!confirm("Cancel " + currentWork.stage + "? " +
+        currentWork.partialNote.replace("{done}", currentWork.done) +
+        " The screen will reset and you will need to scan again.")) return;
+  }
+  workCancelled = true; status("Cancelling after current photo…");
+});
 
 /* ---------- folder picking ---------- */
 async function collectFromHandle(dirHandle, prefix) {
@@ -432,8 +463,8 @@ function announceSource() {
     status(sourceFiles.length + " files found, but none can be scanned: " + breakdownText(b) + ".");
     renderScanProblem(b, 0, []);
   } else {
-    status(sourceFiles.length + " files found: " + breakdownText(b) + ". Click Scan" +
-      (destHandle ? " or Scan + Sort now." : "."));
+    status(sourceFiles.length + " files found: " + breakdownText(b) +
+      ". Tap Step 3 · Scan photos (preview) — Step 4 Sort unlocks after.");
   }
   updateSortFlow();
 }
@@ -467,7 +498,7 @@ on("dstBtn", "onclick", async () => {
   try {
     destHandle = await showDirectoryPicker({ mode: "readwrite" });
     $("dstName").textContent = destHandle.name;
-    status("Destination set: " + destHandle.name + (photos.length ? " — tap Sort now." : sourceFiles.length ? " — tap Scan + Sort now, or Scan first." : ""));
+    status("Destination set: " + destHandle.name + (photos.length ? " — tap Step 4 · Sort now." : sourceFiles.length ? " — tap Step 3 · Scan photos first." : ""));
     updateSortFlow();
   } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
 });
@@ -1028,9 +1059,11 @@ async function sortPhotos(skipConfirm) {
     if (!skipConfirm && !confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
                  destHandle.name + "? Originals stay untouched.")) return false;
     let done = 0;
-    await progressStart("Sorting photos", photos.length);
+    await progressStart("Sorting photos", photos.length,
+      "{done} copies already written to " + destHandle.name + " will stay there (they cannot be undone here).");
     for (const p of photos) {
-      if (workCancelled) { progressCancelled(done, photos.length, "Sort"); return; }
+      if (workCancelled) { progressCancelled(done, photos.length, "Sort",
+        done ? done + " copies already written to " + destHandle.name + " stay there — delete them in Finder/Explorer if unwanted." : ""); return; }
       progressUpdate(done, photos.length, "Copying to " + p.category + "/", p.name); await yieldFrame();
       await writeToDest(p.category, safeName(p.name), p.file);
       progressUpdate(++done, photos.length, "Copying photos", p.name); await yieldFrame();
@@ -1046,7 +1079,8 @@ async function sortPhotos(skipConfirm) {
     const zip = await makeZip(entries, async (done, total, name) => {
       progressUpdate(done, total, "Packing ZIP", name); await yieldFrame();
     });
-    if (workCancelled) { progressCancelled(0, entries.length, "ZIP"); return; }
+    if (workCancelled) { progressCancelled(entries.length, entries.length, "ZIP",
+      "No ZIP was downloaded."); return; }
     downloadBlob(zip, "tessavue-sorted.zip");
     progressEnd("Sort complete", entries.length,
       "Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside.");
@@ -1056,13 +1090,8 @@ async function sortPhotos(skipConfirm) {
 }
 on("sortBtn", "onclick", async () => {
   try {
-    if (!photos.length && sourceFiles.length && destHandle) {
-      if (!confirm("Scan " + sourceFiles.length + " files, then copy sorted photos into good/ duplicates/ review/ inside " +
-                   destHandle.name + "? Originals stay untouched.")) return;
-      if (await scanPhotos()) await sortPhotos(true);
-    } else {
-      await sortPhotos(false);
-    }
+    if (!photos.length) { status("Step 3 first — tap Scan photos (preview). Sort unlocks after the scan."); return; }
+    await sortPhotos(false);
   } catch (e) {
     console.error("Sort failed:", e);
     setWorkButtons(false); updateSortFlow();
@@ -1552,9 +1581,13 @@ on("batchBtn", "onclick", async () => {
       "saving enhanced copies to " + where + ". Originals are never overwritten.")) return;
   const btn = $("batchBtn");
   const entries = []; let done = 0, failed = 0;
-  await progressStart("Auto-enhancing good photos", good.length);
+  await progressStart("Auto-enhancing good photos", good.length,
+    destHandle ? "{done} enhanced copies already saved to enhanced/ in " + destHandle.name + " will stay there." : "");
   for (const p of good) {
-    if (workCancelled) { btn.textContent = "✨ Auto Enhance good photos"; progressCancelled(done, good.length, "Auto-enhance"); return; }
+    if (workCancelled) { btn.textContent = "✨ Auto Enhance good photos";
+      progressCancelled(done, good.length, "Auto-enhance",
+        destHandle && done ? done + " enhanced copies already saved to enhanced/ in " + destHandle.name + " stay there."
+        : !destHandle ? "No ZIP was downloaded." : ""); return; }
     btn.textContent = "✨ Enhancing… " + (done + 1) + " / " + good.length;
     progressUpdate(done, good.length, "Enhancing", p.name); await yieldFrame();
     try {
