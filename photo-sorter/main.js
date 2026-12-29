@@ -313,18 +313,41 @@ if (window.PSAuth) {
 /* ---------- working progress (scan / sort / auto-fix) ---------- */
 let workCancelled = false;
 const yieldFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+function updateSortFlow() {
+  const scan = $("scanBtn"), sort = $("sortBtn"), hint = $("sortHint");
+  if (!scan || !sort) return;
+  const hasSource = sourceFiles.length > 0, scanned = photos.length > 0;
+  scan.disabled = !hasSource;
+  scan.textContent = scanned ? "Step 3 · Scan again (preview)" : "Step 3 · Scan photos (preview)";
+  sort.classList.toggle("sort-ready", hasSource && (scanned || !!destHandle));
+  if (scanned) {
+    sort.disabled = false;
+    sort.textContent = destHandle ? "Step 4 · Sort now → copy to " + destHandle.name
+                                  : "Step 4 · Sort now — download ZIP";
+    if (hint) hint.textContent = "Scan complete — " + photos.length + " photos ready. Tap Sort now" +
+      (destHandle ? " to copy them into good/ duplicates/ review/ in " + destHandle.name + "."
+                  : " to download the sorted ZIP (or choose a destination folder first).");
+  } else if (hasSource && destHandle) {
+    sort.disabled = false;
+    sort.textContent = "Step 3+4 · Scan + Sort now → " + destHandle.name;
+    if (hint) hint.textContent = "Source and destination chosen. Tap Scan + Sort now to do both in one flow, or Scan first to preview.";
+  } else {
+    sort.disabled = true;
+    sort.textContent = "Step 4 · Sort now — scan first";
+    if (hint) hint.textContent = hasSource
+      ? "Source chosen. Tap Scan photos to preview, then Sort now. Choose a destination first if you want Scan + Sort in one tap."
+      : "Choose a source folder to start. Destination is optional — without one, Sort downloads a ZIP.";
+  }
+  if ($("batchBtn")) $("batchBtn").disabled = !photos.some(p => p.category === "good");
+}
 function setWorkButtons(busy) {
   ["scanBtn","sortBtn","batchBtn","srcBtn","dstBtn"].forEach(id => { if ($(id)) $(id).disabled = busy; });
-  if (!busy) {
-    if ($("scanBtn")) $("scanBtn").disabled = sourceFiles.length === 0;
-    if ($("sortBtn")) $("sortBtn").disabled = photos.length === 0;
-    if ($("batchBtn")) $("batchBtn").disabled = !photos.some(p => p.category === "good");
-  }
+  if (!busy) updateSortFlow();
 }
 function progressUpdate(done, total, stage, file) {
   const box = $("workProgress"); if (!box) { status(stage + " " + done + " / " + total); return; }
   const pct = total ? Math.min(100, Math.round(done / total * 100)) : 100;
-  box.hidden = false; box.classList.toggle("done", pct >= 100);
+  box.hidden = false; box.style.display = "block"; box.classList.toggle("done", pct >= 100);
   $("workStage").textContent = stage;
   $("workFile").textContent = file || (pct >= 100 ? "Complete" : "Working…");
   $("workPct").textContent = pct + "%";
@@ -337,7 +360,10 @@ function progressUpdate(done, total, stage, file) {
 async function progressStart(stage, total) {
   workCancelled = false; setWorkButtons(true);
   if ($("workCancel")) $("workCancel").style.display = "";
-  progressUpdate(0, total, stage, "Starting…"); await yieldFrame();
+  progressUpdate(0, total, stage, "Starting…");
+  const box = $("workProgress");
+  if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });
+  await yieldFrame();
 }
 function progressEnd(stage, total, msg) {
   progressUpdate(total, total, stage, "Complete");
@@ -372,9 +398,9 @@ on("srcBtn", "onclick", async () => {
     try {
       sourceHandle = await showDirectoryPicker({ mode: "read" });
       $("srcName").textContent = sourceHandle.name;
-      sourceFiles = await collectFromHandle(sourceHandle, "");
-      status(sourceFiles.length + " files found. Click Scan.");
-      $("scanBtn").disabled = false;
+      sourceFiles = await collectFromHandle(sourceHandle, ""); photos = [];
+      status(sourceFiles.length + " files found. Click Scan" + (destHandle ? " or Scan + Sort now." : "."));
+      updateSortFlow();
     } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
   } else {
     $("srcFallback").click();
@@ -383,9 +409,10 @@ on("srcBtn", "onclick", async () => {
 on("srcFallback", "onchange", e => {
   sourceFiles = [...e.target.files].filter(f =>
     !OUTPUT_DIRS.some(d => (f.webkitRelativePath || "").split("/").includes(d)));
+  photos = [];
   $("srcName").textContent = sourceFiles.length + " files chosen";
-  $("scanBtn").disabled = sourceFiles.length === 0;
-  status(sourceFiles.length + " files found. Click Scan.");
+  status(sourceFiles.length + " files found. Click Scan" + (destHandle ? " or Scan + Sort now." : "."));
+  updateSortFlow();
 });
 
 on("dstBtn", "onclick", async () => {
@@ -393,7 +420,8 @@ on("dstBtn", "onclick", async () => {
   try {
     destHandle = await showDirectoryPicker({ mode: "readwrite" });
     $("dstName").textContent = destHandle.name;
-    status("Destination set: " + destHandle.name);
+    status("Destination set: " + destHandle.name + (photos.length ? " — tap Sort now." : sourceFiles.length ? " — tap Scan + Sort now, or Scan first." : ""));
+    updateSortFlow();
   } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
 });
 
@@ -610,13 +638,13 @@ function groupPhotos(list) {
   }
 }
 
-on("scanBtn", "onclick", async () => {
+async function scanPhotos() {
   photos = []; skipped = [];
   const candidates = sourceFiles.filter(f => SUPPORTED.includes(extOf(f.name)) || [".heic",".heif"].includes(extOf(f.name)));
   let done = 0;
   await progressStart("Scanning photos", candidates.length);
   for (const f of candidates) {
-    if (workCancelled) { progressCancelled(done, candidates.length, "Scan"); return; }
+    if (workCancelled) { progressCancelled(done, candidates.length, "Scan"); return false; }
     progressUpdate(done, candidates.length, "Analyzing + hashing", f.name); await yieldFrame();
     if ([".heic",".heif"].includes(extOf(f.name))) {
       skipped.push({ name: f.name, reason: "HEIC not supported in browser — convert to JPG first" });
@@ -632,8 +660,10 @@ on("scanBtn", "onclick", async () => {
   { const c = counts(); trackUsage("scan", { total: photos.length, good: c.good,
       duplicates: c.duplicates, review: c.review, skipped: skipped.length }); }
   progressEnd("Scan complete", candidates.length);
-  render();
-});
+  render(); updateSortFlow();
+  return photos.length > 0;
+}
+on("scanBtn", "onclick", () => { scanPhotos(); });
 
 function counts() {
   const c = { good: 0, duplicates: 0, review: 0 };
@@ -683,10 +713,10 @@ async function writeToDest(category, name, blob) {
   await writable.write(blob); await writable.close();
 }
 
-on("sortBtn", "onclick", async () => {
+async function sortPhotos(skipConfirm) {
   if (destHandle) {
-    if (!confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
-                 destHandle.name + "? Originals stay untouched.")) return;
+    if (!skipConfirm && !confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
+                 destHandle.name + "? Originals stay untouched.")) return false;
     let done = 0;
     await progressStart("Sorting photos", photos.length);
     for (const p of photos) {
@@ -711,6 +741,16 @@ on("sortBtn", "onclick", async () => {
     progressEnd("Sort complete", entries.length,
       "Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside.");
     trackUsage("zip_download", { total: photos.length });
+  }
+  updateSortFlow(); return true;
+}
+on("sortBtn", "onclick", async () => {
+  if (!photos.length && sourceFiles.length && destHandle) {
+    if (!confirm("Scan " + sourceFiles.length + " files, then copy sorted photos into good/ duplicates/ review/ inside " +
+                 destHandle.name + "? Originals stay untouched.")) return;
+    if (await scanPhotos()) await sortPhotos(true);
+  } else {
+    await sortPhotos(false);
   }
 });
 

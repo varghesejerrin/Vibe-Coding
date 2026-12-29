@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Sort photos into good, duplicates and review, privately in your browser."><title>Tessavue — Sort</title><link rel="stylesheet" href="photo-sorter.css"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/logo.svg"></head><body data-page="sort" class="auth-pending"><header class="nav"><div class="nav-inner">
+<meta name="description" content="Sort photos into good, duplicates and review, privately in your browser."><title>Tessavue — Sort</title><link rel="stylesheet" href="photo-sorter.css?v=27"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/logo.svg"></head><body data-page="sort" class="auth-pending"><header class="nav"><div class="nav-inner">
     <a class="brand" href="index.html" aria-label="Tessavue home"><img class="brand-logo" src="assets/logo.svg" alt="" width="28" height="28"><span>Tessavue</span></a>
     <button data-gated id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
     <nav data-gated class="nav-links" id="navLinks" aria-label="Pages">
@@ -42,18 +42,11 @@
       </div>
 
       <div class="actions actions-main reveal">
-        <button id="scanBtn" class="btn btn-primary btn-large" type="button" disabled>Scan (preview)</button>
-        <button id="sortBtn" class="btn btn-dark btn-large" type="button" disabled>Sort — copy into destination</button>
+        <button id="scanBtn" class="btn btn-primary btn-large" type="button" disabled>Step 3 · Scan photos (preview)</button>
+        <button id="sortBtn" class="btn btn-dark btn-large" type="button" disabled>Step 4 · Sort now — scan first</button>
         <button id="batchBtn" class="btn auto-enhance-btn btn-large" type="button" disabled title="Analyse each good photo and save an enhanced copy to enhanced/">✨ Auto Enhance good photos</button>
       </div>
-      <div id="workProgress" class="work-progress" hidden aria-live="polite">
-        <div class="work-progress-head"><span class="work-spinner" aria-hidden="true"></span>
-          <div class="work-progress-titles"><strong id="workStage">Working…</strong><span id="workFile">Starting…</span></div>
-          <strong id="workPct" class="work-pct">0%</strong></div>
-        <div class="work-bar" role="progressbar" aria-label="Sort progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="workBarWrap"><div id="workBar"></div></div>
-        <div class="work-meta"><span id="workCount">0 of 0 photos</span><span id="workLeft">100% left</span>
-          <button id="workCancel" class="btn btn-ghost btn-small" type="button">Cancel</button></div>
-      </div>
+      <p id="sortHint" class="sort-hint" role="status">Choose a source folder to start. Destination is optional — without one, Sort downloads a ZIP.</p>
       <div id="workProgress" class="work-progress" hidden aria-live="polite">
         <div class="work-progress-head"><span class="work-spinner" aria-hidden="true"></span>
           <div class="work-progress-titles"><strong id="workStage">Working…</strong><span id="workFile">Starting…</span></div>
@@ -70,5 +63,5 @@
 </main><footer data-gated class="footer"><div class="wrap footer-inner"><span>Tessavue · by Tesseract Photography · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a> · <a href="about.html">About</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script><script src="auth.js"></script>
-<script src="main.js"></script><script src="design.js"></script><script src="tour.js"></script></body></html>
+<script src="firebase-config.js?v=27"></script><script src="auth.js?v=27"></script>
+<script src="main.js?v=27"></script><script src="design.js?v=27"></script><script src="tour.js?v=27"></script></body></html>
