@@ -359,9 +359,17 @@ function updateSortFlow() {
         : "Choose a source folder to start. Destination is optional — without one, Sort downloads a ZIP.";
   }
   if ($("batchBtn")) $("batchBtn").disabled = !photos.some(p => p.category === "good");
+  if ($("dstBtn") && !currentWork) $("dstBtn").disabled = false;
 }
 function setWorkButtons(busy) {
-  ["scanBtn","sortBtn","batchBtn","srcBtn","dstBtn"].forEach(id => { if ($(id)) $(id).disabled = busy; });
+  ["scanBtn","sortBtn","batchBtn","srcBtn"].forEach(id => { if ($(id)) $(id).disabled = busy; });
+  /* Destination must stay selectable during a scan (and after Cancel,
+   * while the current photo finishes) — PR32 disabled it for the whole
+   * run, so the button looked dead. Only lock it while copies are
+   * actually being written (Sort / Auto Enhance), when swapping the
+   * destination mid-write would split output across folders. */
+  const writing = busy && currentWork && /sort|enhanc/i.test(currentWork.stage || "");
+  if ($("dstBtn")) $("dstBtn").disabled = !!writing;
   if (!busy) updateSortFlow();
 }
 function progressUpdate(done, total, stage, file) {
@@ -493,16 +501,51 @@ on("srcFallback", "onchange", e => {
   announceSource();
 });
 
+/* Destination picking. Chrome/Edge: File System Access readwrite.
+ * Safari/Firefox have no showDirectoryPicker — source still works via
+ * webkitdirectory, but there is NO writable-folder fallback, so say so
+ * ON the button/card (a status line below the fold looked like a dead
+ * button) and Sort downloads a ZIP instead. */
+function markDestFallback() {
+  if (hasFS || !$("dstBtn")) return;
+  $("dstBtn").textContent = "Destination: ZIP download (this browser)";
+  if ($("dstName") && !destHandle)
+    $("dstName").textContent = "no folder access in Safari/Firefox — use Chrome/Edge to pick a destination folder, or Sort downloads a ZIP";
+}
+markDestFallback();
 on("dstBtn", "onclick", async () => {
-  if (!hasFS) { status("No destination folder support in this browser — sorted photos will download as a ZIP."); return; }
+  if (!hasFS) {
+    markDestFallback();
+    status("This browser (Safari/Firefox) cannot write to a destination folder. " +
+      "Open Tessavue in Chrome or Edge to choose one — or tap Step 4 · Sort now and the sorted photos download as a ZIP.");
+    if ($("dstName")) $("dstName").scrollIntoView({ block: "center" });
+    return;
+  }
   try {
-    destHandle = await showDirectoryPicker({ mode: "readwrite" });
+    const handle = await showDirectoryPicker({ mode: "readwrite" });
+    /* Picker grant can be read-only if permission was downgraded;
+     * verify write access now, not mid-sort. */
+    if (handle.requestPermission) {
+      const perm = await handle.requestPermission({ mode: "readwrite" });
+      if (perm !== "granted") {
+        status("Write permission was not granted for " + handle.name +
+          " — destination unchanged" + (destHandle ? " (" + destHandle.name + ")" : "") +
+          ". Tap Choose destination folder and allow editing.");
+        return;
+      }
+    }
+    destHandle = handle;
     $("dstName").textContent = destHandle.name;
     status("Destination set: " + destHandle.name + (photos.length ? " — tap Step 4 · Sort now." : sourceFiles.length ? " — tap Step 3 · Scan photos first." : ""));
     updateSortFlow();
-  } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
+  } catch (e) {
+    if (e && e.name === "AbortError")
+      status("Destination picker cancelled — " + (destHandle ? "keeping " + destHandle.name + "." : "no destination chosen; Sort will download a ZIP."));
+    else
+      status("Could not open destination folder: " + ((e && e.message) || e) +
+        " — try again, or use Chrome/Edge. Sort can still download a ZIP.");
+  }
 });
-
 /* ---------- image analysis (same logic as app.py) ---------- */
 function extOf(name) { const i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i).toLowerCase(); }
 
