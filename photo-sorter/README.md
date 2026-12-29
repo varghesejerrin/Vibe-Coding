@@ -2,7 +2,7 @@
 
 **Your photos. Sorted. Beautifully.**
 
-Release: `v1.0.0-2026-12-29` · PR32 (footer shows this on every page)
+Release: `v1.0.0-2026-12-29` · PR33 (footer shows this on every page)
 
 > Release process: bump `TESSAVUE_RELEASE` in `design.js` (and the
 > `?v=` cache-bust on changed assets) on **every** release/PR merge,
@@ -93,6 +93,14 @@ edit; sorted photos download as a ZIP instead of writing to a destination folder
 
 Click any photo to open the editor:
 
+- **Auto Enhance (photographer plan)** — each photo is metered on its
+  subject (centre/saliency/skin weighting, no ML, on-device), then edited
+  per photo: exposure with highlight protection, histogram-zone tone,
+  contrast curve from dynamic range, white balance from neutral pixels
+  (golden light preserved), vibrance with skin protection, and
+  clarity/texture/sharpening/noise from measured quality. RAW previews
+  get a gentler plan. Reasons + exact settings show in the Editor and
+  on Sort cards; batch mode plans every photo individually.
 - **Recommendation tool** — analyses histogram clipping, exposure, colour cast,
   saturation, contrast, sharpness, noise, centre-vs-edge brightness and horizon
   tilt; shows a photo **grade (A–E)**, suggested preset, and plain-English fixes
