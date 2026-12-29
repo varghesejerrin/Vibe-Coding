@@ -4,7 +4,13 @@ const SUPPORTED = [".jpg",".jpeg",".jfif",".png",".webp",".gif",".bmp",".avif"];
  * cannot. We try, and report the reason instead of silently scanning 0. */
 const ATTEMPT_EXTS = [".heic",".heif",".tif",".tiff"];
 const VIDEO_EXTS = [".mov",".mp4",".m4v",".avi",".mkv",".webm",".3gp"];
-const RAW_EXTS = [".dng",".cr2",".cr3",".nef",".arw",".orf",".rw2",".raf",".pef",".srw"];
+/* Camera RAW: browsers can't decode sensor data, but almost every RAW
+ * embeds a full JPEG preview. We extract that preview locally for
+ * scan/thumbnail/quality/duplicates and copy the ORIGINAL RAW file
+ * when sorting — never converted, never uploaded. */
+const RAW_EXTS = [".cr2",".cr3",".nef",".nrw",".arw",".srf",".sr2",".dng",
+  ".orf",".rw2",".raf",".pef",".srw",".x3f",".3fr",".fff",".iiq",".mos",
+  ".mrw",".erf",".kdc",".dcr",".rwl",".gpr",".raw"];
 const SIDECAR_EXTS = [".aae",".xmp",".plist",".json",".xml",".txt",".db",".ini"];
 const OUTPUT_DIRS = ["good","duplicates","review","edits","edited","enhanced"];
 const NEAR_DUP_MAX_HAMMING = 6;
@@ -482,7 +488,7 @@ function classifyFile(f) {
     return { kind: "tiff", ext, attempt: true };
   if (VIDEO_EXTS.includes(ext) || mime.startsWith("video/"))
     return { kind: "video", ext, attempt: false };
-  if (RAW_EXTS.includes(ext)) return { kind: "raw", ext, attempt: false };
+  if (RAW_EXTS.includes(ext)) return { kind: "raw", ext, attempt: true };
   if (SIDECAR_EXTS.includes(ext)) return { kind: "other", ext, attempt: false };
   /* No/unknown extension but looks like an image (or no MIME at all from
    * some folder pickers): try decoding and let the result decide. */
@@ -504,7 +510,7 @@ function breakdownText(b) {
   if (b.tiff) parts.push(b.tiff + " TIFF");
   if (b.unknown) parts.push(b.unknown + " unknown-type (will try)");
   if (b.video) parts.push(b.video + " videos (not sorted)");
-  if (b.raw) parts.push(b.raw + " RAW (not sorted)");
+  if (b.raw) parts.push(b.raw + " RAW (embedded preview)");
   if (b.other) parts.push(b.other + " other files");
   return parts.join(" · ") || "nothing";
 }
@@ -542,6 +548,76 @@ async function decodeImage(file) {
   finally { /* keep URL alive while img is drawn; revoked by caller via close shim */ }
 }
 
+
+/* ---------- RAW embedded JPEG preview extraction (local only) ---------- */
+/* Parse one JPEG starting at bytes[start] (FF D8). Returns
+ * {start,end,width,height} or null. Walks marker segments (so an EXIF
+ * thumbnail inside APP1 is skipped, not mistaken for the preview),
+ * then scans entropy data honouring FF00 stuffing + restart markers. */
+function parseJpegAt(bytes, start) {
+  const n = bytes.length;
+  if (start + 4 > n || bytes[start] !== 0xFF || bytes[start+1] !== 0xD8) return null;
+  let i = start + 2, width = 0, height = 0;
+  while (i + 4 <= n) {
+    if (bytes[i] !== 0xFF) return null;
+    let marker = bytes[i+1];
+    while (marker === 0xFF && i + 2 < n) { i++; marker = bytes[i+1]; } // fill bytes
+    if (marker === 0xD9) return width && height ? { start, end: i + 2, width, height } : null;
+    if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD8)) { i += 2; continue; }
+    if (i + 4 > n) return null;
+    const len = (bytes[i+2] << 8) | bytes[i+3];
+    if (len < 2 || i + 2 + len > n) return null;
+    if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+      if (len < 7) return null;
+      height = (bytes[i+5] << 8) | bytes[i+6];
+      width = (bytes[i+7] << 8) | bytes[i+8];
+    }
+    if (marker === 0xDA) { // SOS: entropy-coded data until EOI
+      let j = i + 2 + len;
+      while (j + 1 < n) {
+        if (bytes[j] !== 0xFF) { j++; continue; }
+        const m = bytes[j+1];
+        if (m === 0x00 || (m >= 0xD0 && m <= 0xD7)) { j += 2; continue; }
+        if (m === 0xD9) return width && height ? { start, end: j + 2, width, height } : null;
+        if (m === 0xFF) { j++; continue; }
+        return null; // unexpected marker inside scan
+      }
+      return null;
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+/* Find the largest embedded JPEG preview in a RAW/DNG/TIFF binary.
+ * Largest pixel area wins (full preview beats EXIF thumbnail);
+ * ties broken by byte size. Returns {blob,width,height,bytes} or null. */
+function extractEmbeddedJpegFromBytes(bytes) {
+  let best = null;
+  for (let i = 0; i + 3 < bytes.length; i++) {
+    if (bytes[i] !== 0xFF || bytes[i+1] !== 0xD8 || bytes[i+2] !== 0xFF) continue;
+    const hit = parseJpegAt(bytes, i);
+    if (!hit) continue;
+    const area = hit.width * hit.height, size = hit.end - hit.start;
+    if (!best || area > best.width * best.height ||
+        (area === best.width * best.height && size > best.end - best.start)) best = hit;
+    i = hit.end - 1; // skip past this JPEG; nested thumbs already handled
+  }
+  if (!best) return null;
+  return { blob: new Blob([bytes.slice(best.start, best.end)], { type: "image/jpeg" }),
+           width: best.width, height: best.height, bytes: best.end - best.start };
+}
+async function extractRawPreview(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return extractEmbeddedJpegFromBytes(bytes);
+}
+const rawPreviewCache = new WeakMap();
+function rawPreviewFor(file) {
+  if (!rawPreviewCache.has(file)) rawPreviewCache.set(file, extractRawPreview(file).catch(() => null));
+  return rawPreviewCache.get(file);
+}
+if (typeof window !== "undefined")
+  window.TessavueRawPreview = { parseJpegAt, extractEmbeddedJpegFromBytes, extractRawPreview };
+
 async function sha256Hex(file) {
   const buf = await file.arrayBuffer();
   if (!crypto.subtle) { /* non-secure context: FNV-1a fallback, scan must not die */
@@ -567,7 +643,38 @@ function toGray(data) {
 }
 
 async function analyze(file) {
-  const bitmap = await decodeImage(file);
+  const cls = classifyFile(file);
+  const isRaw = cls.kind === "raw";
+  let previewBlob = file, previewInfo = null, bitmap;
+  if (isRaw) {
+    /* DNG is TIFF-based: some browsers decode it directly — try that
+     * first, fall back to the embedded JPEG preview. Other RAW goes
+     * straight to embedded-preview extraction. */
+    let direct = null;
+    if (cls.ext === ".dng") { try { direct = await decodeImage(file); } catch (e) { direct = null; } }
+    if (direct) { previewInfo = { width: direct.width || direct.naturalWidth,
+                                 height: direct.height || direct.naturalHeight, direct: true };
+                  bitmap = direct; }
+    else {
+      previewInfo = await rawPreviewFor(file);
+      if (!previewInfo) {
+        const err = new Error("RAW file has no embedded JPEG preview");
+        err.code = "raw-no-preview"; throw err;
+      }
+      previewBlob = previewInfo.blob;
+      bitmap = await decodeImage(previewBlob);
+    }
+  } else if (cls.kind === "tiff") {
+    try { bitmap = await decodeImage(file); }
+    catch (e) {
+      previewInfo = await rawPreviewFor(file);
+      if (!previewInfo) throw e;
+      previewBlob = previewInfo.blob;
+      bitmap = await decodeImage(previewBlob);
+    }
+  } else {
+    bitmap = await decodeImage(file);
+  }
   const w = bitmap.width || bitmap.naturalWidth, h = bitmap.height || bitmap.naturalHeight;
   // sharpness: Laplacian variance on downscaled copy (max 512px)
   const scale = Math.min(1, 512 / Math.max(w, h));
@@ -604,7 +711,11 @@ async function analyze(file) {
   return { file, name: file.name, width: w, height: h, megapixels: Math.round(megapixels * 100) / 100,
            size: file.size, sharpness: Math.round(sharpness * 10) / 10,
            brightness: Math.round(brightness * 10) / 10, score, issues,
-           sha256: await sha256Hex(file), ahash, stats, url: URL.createObjectURL(file) };
+           sha256: await sha256Hex(file), ahash, stats, url: URL.createObjectURL(previewBlob),
+           isRaw, rawExt: isRaw ? cls.ext : null, previewBlob,
+           previewWidth: previewInfo ? previewInfo.width : w,
+           previewHeight: previewInfo ? previewInfo.height : h,
+           previewLabel: isRaw ? "RAW preview" : (previewInfo ? "TIFF preview" : null) };
 }
 
 /* Histogram / colour / composition analysis for the recommendation tool. */
@@ -775,7 +886,6 @@ async function scanPhotosInner() {
     if (c.attempt) continue;
     skipped.push({ name: f._relPath || f.name, reason:
       c.kind === "video" ? "video — Tessavue sorts photos only"
-      : c.kind === "raw" ? "camera RAW — export a JPG copy first"
       : "not a photo file (" + (c.ext || "no extension") + ")" });
   }
   lastScanInfo = { found: sourceFiles.length, attempted: candidates.length, breakdown: b };
@@ -796,7 +906,12 @@ async function scanPhotosInner() {
       try { photos.push(await analyze(f)); }
       catch (e) {
         const heic = c.kind === "heic" || await looksLikeHeic(f);
-        skipped.push({ name: f._relPath || f.name, reason: heic
+        skipped.push({ name: f._relPath || f.name, reason:
+          (e && e.code === "raw-no-preview")
+            ? "RAW — no embedded JPEG preview found in this file, so it can't be scanned in the browser. Export a JPG copy to sort it (original RAW is never changed)"
+          : c.kind === "raw"
+            ? "RAW — embedded preview found but this browser could not decode it"
+          : heic
           ? "HEIC — this browser can't decode it (Safari on Mac/iPhone usually can; Chrome/Edge can't). Convert to JPG first"
           : c.kind === "tiff"
             ? "TIFF — this browser can't decode it. Convert to JPG first"
@@ -833,7 +948,7 @@ function renderScanProblem(b, attempted, skippedList) {
   let help = "";
   if (b.heic) help += "<p><b>" + b.heic + " HEIC photos</b> (iPhone format). Safari on a Mac/iPhone can usually open them — try Tessavue in Safari. Chrome/Edge cannot decode HEIC. To convert: on iPhone, Photos → select → Share → Save as JPG (or AirDrop to a Mac and export JPEG from Preview). For future photos: iPhone Settings → Camera → Formats → Most Compatible.</p>";
   if (b.video) help += "<p><b>" + b.video + " videos</b> are not sorted — Tessavue sorts photos only.</p>";
-  if (b.raw) help += "<p><b>" + b.raw + " camera RAW files</b> — export JPG copies from your camera app/Lightroom, then scan those.</p>";
+  if (b.raw) help += "<p><b>" + b.raw + " camera RAW files</b> — Tessavue scans the JPEG preview embedded in each RAW and copies the original RAW when sorting. Files listed above had no usable embedded preview; export JPG copies for those.</p>";
   if (b.tiff) help += "<p><b>" + b.tiff + " TIFF files</b> — convert to JPG if this browser could not read them.</p>";
   if (!help) help = "<p>Choose a folder containing JPG, PNG, WebP, GIF, BMP or AVIF photos, then Scan again.</p>";
   out.innerHTML = '<div class="scan-problem card"><h2>Found ' + found + " files · tried " + attempted +
@@ -875,8 +990,11 @@ function render() {
     "<h2>" + cat + " (" + c[cat] + ")</h2><div class=grid>" +
     photos.filter(p => p.category === cat).map(p =>
       '<div class=card data-name="' + esc(p.name) + '"><img src="' + p.url + '" alt="">' +
-      "<div class=small><b>" + esc(p.name) + "</b><br><span class=score>Grade " + photoGrade(p) + " · Score " + p.score + "/100</span> · " +
-      p.megapixels + "MP<br>Sharp " + p.sharpness + " · Bright " + p.brightness + "<br>" + esc(p.reason) +
+      "<div class=small><b>" + esc(p.name) + "</b>" +
+      (p.isRaw ? ' <span class="raw-badge" title="Scanned from the JPEG preview embedded in the RAW file. Sorting copies the original RAW.">RAW preview ' +
+        p.previewWidth + "×" + p.previewHeight + "</span>" : "") +
+      "<br><span class=score>Grade " + photoGrade(p) + " · Score " + p.score + "/100</span> · " +
+      p.megapixels + (p.isRaw ? "MP preview" : "MP") + "<br>Sharp " + p.sharpness + " · Bright " + p.brightness + "<br>" + esc(p.reason) +
       "</div></div>").join("") + "</div>").join("") +
     (skipped.length ? "<h2>Skipped (" + skipped.length + ")</h2>" +
       Object.entries(groups).sort((a, g) => g[1].length - a[1].length).map(([reason, names]) =>
@@ -1203,10 +1321,10 @@ const SLIDER_GROUPS = [
 let editorBitmap = null;
 async function openEditor(photo) {
   if (!photo || !$("editor")) return;
-  if ($("photoName")) $("photoName").textContent = photo.name;
+  if ($("photoName")) $("photoName").textContent = photo.name + (photo.isRaw ? " (RAW preview — edits save as JPG, original RAW untouched)" : "");
   editing = photo; editSettings = defaultSettings();
   $("editorTitle").textContent = "Edit — " + photo.name;
-  editorBitmap = await createImageBitmap(photo.file);
+  editorBitmap = await decodeImage(photo.previewBlob || photo.file);
   buildPresets(); buildRecommendations(); buildSliders(); buildHslSliders();
   if (window.resetProEditor) resetProEditor();
   $("cropSelect").value = "original"; $("splitSelect").value = "none";
@@ -1402,7 +1520,7 @@ function editedName(name) {
   return (d > 0 ? name.slice(0, d) : name) + "_edited.jpg";
 }
 async function editedBlob(photo, settings) {
-  const bitmap = await createImageBitmap(photo.file);
+  const bitmap = await decodeImage(photo.previewBlob || photo.file);
   let canvas = renderEdited(bitmap, settings, 4000);
   bitmap.close && bitmap.close();
   let quality = 0.92;
@@ -1471,7 +1589,8 @@ async function handoffToEditor(photo) {
     await new Promise((resolve, reject) => {
       const tx = db.transaction("handoff", "readwrite");
       tx.objectStore("handoff").put(
-        { name: photo.name, blob: photo.file, type: photo.file.type || "", savedAt: Date.now() },
+        { name: photo.name, blob: photo.previewBlob || photo.file,
+          type: (photo.previewBlob || photo.file).type || "", savedAt: Date.now() },
         "selectedPhoto");
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     });
@@ -1539,13 +1658,21 @@ function renderFolderStrip(files, folderName) {
     updateFolderSelectionUI(); return;
   }
   folderFiles.slice(0, 200).forEach(f => {
-    const url = URL.createObjectURL(f); folderThumbUrls.push(url);
+    const isRawFile = classifyFile(f).kind === "raw";
+    const url = isRawFile ? "" : URL.createObjectURL(f);
+    if (url) folderThumbUrls.push(url);
     const wrap = document.createElement("div"); wrap.className = "folder-thumb-wrap";
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "folder-thumb"; btn.title = "Edit " + f.name;
     btn.setAttribute("aria-label", "Edit " + f.name);
-    const img = document.createElement("img"); img.src = url; img.alt = ""; img.loading = "lazy";
-    const cap = document.createElement("span"); cap.textContent = f.name;
+    const img = document.createElement("img"); img.alt = ""; img.loading = "lazy";
+    if (url) img.src = url;
+    else rawPreviewFor(f).then(pv => { // RAW: thumbnail from embedded preview
+      if (pv) { const u = URL.createObjectURL(pv.blob); folderThumbUrls.push(u); img.src = u; }
+      else img.alt = "RAW — no preview";
+    });
+    const cap = document.createElement("span");
+    cap.textContent = f.name + (isRawFile ? " · RAW preview" : "");
     const badge = document.createElement("span"); badge.className = "editing-badge"; badge.textContent = "✓ Editing";
     btn.append(img, cap, badge);
     btn.onclick = async () => {
@@ -1592,7 +1719,7 @@ async function applyEditToFiles(chosen, label) {
     btn.textContent = "Applying… " + (++done) + " / " + chosen.length;
     status("Applying edit… " + done + " / " + chosen.length + " — " + f.name);
     try {
-      const blob = await editedBlob({ file: f, name: f.name }, editSettings);
+      const blob = await editedBlob(await analyze(f), editSettings);
       if (destHandle) await writeToDest("edits", safeName(editedName(f.name)), blob);
       else entries.push({ path: "edits/" + safeName(editedName(f.name)), blob });
     } catch (e) { failed++; }

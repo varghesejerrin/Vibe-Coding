@@ -8,7 +8,7 @@
   /* Release footer — bump on EVERY release/PR merge so Jerrin can
    * tell at a glance if he is on the latest build. Format:
    * Tessavue v<version>-<date> · PR<number> */
-  var TESSAVUE_RELEASE = "© KJV Holding Company · Tessavue v1.0.0-2026-12-29 · PR29";
+  var TESSAVUE_RELEASE = "© KJV Holding Company · Tessavue v1.0.0-2026-12-29 · PR30";
   window.TESSAVUE_RELEASE = TESSAVUE_RELEASE;
   document.querySelectorAll(".footer-inner").forEach(function (el) {
     /* Company footer on every page: replace the static brand span so
@@ -18,7 +18,7 @@
     var s = document.createElement("span");
     s.className = "release-version";
     /* brand span already says the company; footer reads
-     * "© KJV Holding Company ... Tessavue v... · PR29" */
+     * "© KJV Holding Company ... Tessavue v... · PR30" */
     s.textContent = TESSAVUE_RELEASE.replace("© KJV Holding Company · ", "");
     s.style.opacity = ".65"; s.style.fontSize = ".85em"; s.style.whiteSpace = "nowrap";
     el.appendChild(s);
