@@ -1,5 +1,11 @@
 "use strict";
-const SUPPORTED = [".jpg",".jpeg",".png",".webp",".gif",".bmp"];
+const SUPPORTED = [".jpg",".jpeg",".jfif",".png",".webp",".gif",".bmp",".avif"];
+/* Attempted too: Safari can often decode HEIC/TIFF, Chrome/Edge usually
+ * cannot. We try, and report the reason instead of silently scanning 0. */
+const ATTEMPT_EXTS = [".heic",".heif",".tif",".tiff"];
+const VIDEO_EXTS = [".mov",".mp4",".m4v",".avi",".mkv",".webm",".3gp"];
+const RAW_EXTS = [".dng",".cr2",".cr3",".nef",".arw",".orf",".rw2",".raf",".pef",".srw"];
+const SIDECAR_EXTS = [".aae",".xmp",".plist",".json",".xml",".txt",".db",".ini"];
 const OUTPUT_DIRS = ["good","duplicates","review","edits","edited","enhanced"];
 const NEAR_DUP_MAX_HAMMING = 6;
 const hasFS = typeof window.showDirectoryPicker === "function";
@@ -8,6 +14,7 @@ let sourceHandle = null, destHandle = null;
 let sourceFiles = [];        // File objects from source (fallback or FS Access)
 let photos = [];             // analyzed results
 let skipped = [];
+let lastScanInfo = null;   // {found, attempted, breakdown} for the summary line
 let editing = null;          // photo currently in editor
 let editSettings = null;
 
@@ -323,7 +330,8 @@ const yieldFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout
 function updateSortFlow() {
   const scan = $("scanBtn"), sort = $("sortBtn"), hint = $("sortHint");
   if (!scan || !sort) return;
-  const hasSource = sourceFiles.length > 0, scanned = photos.length > 0;
+  const attemptable = sourceFiles.filter(f => classifyFile(f).attempt).length;
+  const hasSource = attemptable > 0, scanned = photos.length > 0;
   scan.disabled = !hasSource;
   scan.textContent = scanned ? "Step 3 · Scan again (preview)" : "Step 3 · Scan photos (preview)";
   sort.classList.toggle("sort-ready", hasSource && (scanned || !!destHandle));
@@ -343,7 +351,9 @@ function updateSortFlow() {
     sort.textContent = "Step 4 · Sort now — scan first";
     if (hint) hint.textContent = hasSource
       ? "Source chosen. Tap Scan photos to preview, then Sort now. Choose a destination first if you want Scan + Sort in one tap."
-      : "Choose a source folder to start. Destination is optional — without one, Sort downloads a ZIP.";
+      : sourceFiles.length
+        ? "None of the " + sourceFiles.length + " files found can be scanned — see the breakdown below."
+        : "Choose a source folder to start. Destination is optional — without one, Sort downloads a ZIP.";
   }
   if ($("batchBtn")) $("batchBtn").disabled = !photos.some(p => p.category === "good");
 }
@@ -389,15 +399,37 @@ on("workCancel", "onclick", () => { workCancelled = true; status("Cancelling aft
 async function collectFromHandle(dirHandle, prefix) {
   const files = [];
   for await (const entry of dirHandle.values()) {
+    if (entry.name.startsWith(".")) continue;   // .DS_Store, hidden folders
     if (entry.kind === "file") {
+      if (["thumbs.db","desktop.ini"].includes(entry.name.toLowerCase())) continue;
       const f = await entry.getFile();
+      try { f._relPath = prefix ? prefix + "/" + entry.name : entry.name; } catch (e) {}
       files.push(f);
     } else if (entry.kind === "directory" && !OUTPUT_DIRS.includes(entry.name.toLowerCase())) {
-      // one level of subfolders, never our own output folders
-      if (!prefix) files.push(...await collectFromHandle(entry, entry.name));
+      // recurse ALL nested subfolders (was one level — deep folders scanned 0),
+      // never our own output folders
+      files.push(...await collectFromHandle(entry, prefix ? prefix + "/" + entry.name : entry.name));
     }
   }
   return files;
+}
+/* After picking a source: say exactly what was found, by type, so
+ * "900 files, scans 0" explains itself before Scan is even tapped. */
+function announceSource() {
+  const b = breakdownOf(sourceFiles);
+  const attempt = b.supported + b.heic + b.tiff + b.unknown;
+  photos = []; skipped = []; lastScanInfo = null;
+  if ($("out")) $("out").innerHTML = "";
+  if (!sourceFiles.length) {
+    status("That folder looks empty (or only contains hidden/output folders). Choose another source folder.");
+  } else if (!attempt) {
+    status(sourceFiles.length + " files found, but none can be scanned: " + breakdownText(b) + ".");
+    renderScanProblem(b, 0, []);
+  } else {
+    status(sourceFiles.length + " files found: " + breakdownText(b) + ". Click Scan" +
+      (destHandle ? " or Scan + Sort now." : "."));
+  }
+  updateSortFlow();
 }
 
 on("srcBtn", "onclick", async () => {
@@ -405,21 +437,23 @@ on("srcBtn", "onclick", async () => {
     try {
       sourceHandle = await showDirectoryPicker({ mode: "read" });
       $("srcName").textContent = sourceHandle.name;
-      sourceFiles = await collectFromHandle(sourceHandle, ""); photos = [];
-      status(sourceFiles.length + " files found. Click Scan" + (destHandle ? " or Scan + Sort now." : "."));
-      updateSortFlow();
+      sourceFiles = await collectFromHandle(sourceHandle, "");
+      announceSource();
     } catch (e) { if (e.name !== "AbortError") status("Could not open folder: " + e.message); }
   } else {
     $("srcFallback").click();
   }
 });
 on("srcFallback", "onchange", e => {
-  sourceFiles = [...e.target.files].filter(f =>
-    !OUTPUT_DIRS.some(d => (f.webkitRelativePath || "").split("/").includes(d)));
-  photos = [];
+  sourceFiles = [...e.target.files].filter(f => {
+    const parts = (f.webkitRelativePath || f.name).split("/");
+    return !OUTPUT_DIRS.some(d => parts.includes(d)) &&
+      !parts.some(part => part.startsWith(".")) &&
+      !["thumbs.db","desktop.ini"].includes(f.name.toLowerCase());
+  });
+  sourceFiles.forEach(f => { try { f._relPath = f.webkitRelativePath || f.name; } catch (err) {} });
   $("srcName").textContent = sourceFiles.length + " files chosen";
-  status(sourceFiles.length + " files found. Click Scan" + (destHandle ? " or Scan + Sort now." : "."));
-  updateSortFlow();
+  announceSource();
 });
 
 on("dstBtn", "onclick", async () => {
@@ -435,8 +469,86 @@ on("dstBtn", "onclick", async () => {
 /* ---------- image analysis (same logic as app.py) ---------- */
 function extOf(name) { const i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i).toLowerCase(); }
 
+/* Classify every found file so counts always add up: found =
+ * supported + HEIC + TIFF + unknown-image + video + RAW + other.
+ * "attempt" = we will try to decode it during Scan. */
+function classifyFile(f) {
+  const ext = extOf(f.name), mime = (f.type || "").toLowerCase();
+  if (SUPPORTED.includes(ext) || ["image/jpeg","image/png","image/webp","image/gif","image/bmp","image/avif"].includes(mime))
+    return { kind: "supported", ext, attempt: true };
+  if ([".heic",".heif"].includes(ext) || mime === "image/heic" || mime === "image/heif")
+    return { kind: "heic", ext, attempt: true };
+  if ([".tif",".tiff"].includes(ext) || mime === "image/tiff")
+    return { kind: "tiff", ext, attempt: true };
+  if (VIDEO_EXTS.includes(ext) || mime.startsWith("video/"))
+    return { kind: "video", ext, attempt: false };
+  if (RAW_EXTS.includes(ext)) return { kind: "raw", ext, attempt: false };
+  if (SIDECAR_EXTS.includes(ext)) return { kind: "other", ext, attempt: false };
+  /* No/unknown extension but looks like an image (or no MIME at all from
+   * some folder pickers): try decoding and let the result decide. */
+  if (!ext || mime.startsWith("image/")) return { kind: "unknown", ext, attempt: true };
+  return { kind: "other", ext, attempt: false };
+}
+function breakdownOf(files) {
+  const b = { supported: 0, heic: 0, tiff: 0, unknown: 0, video: 0, raw: 0, other: 0, exts: {} };
+  for (const f of files) {
+    const c = classifyFile(f); b[c.kind]++;
+    const key = c.ext || "(no extension)"; b.exts[key] = (b.exts[key] || 0) + 1;
+  }
+  return b;
+}
+function breakdownText(b) {
+  const parts = [];
+  if (b.supported) parts.push(b.supported + " JPG/PNG/WebP/etc");
+  if (b.heic) parts.push(b.heic + " HEIC");
+  if (b.tiff) parts.push(b.tiff + " TIFF");
+  if (b.unknown) parts.push(b.unknown + " unknown-type (will try)");
+  if (b.video) parts.push(b.video + " videos (not sorted)");
+  if (b.raw) parts.push(b.raw + " RAW (not sorted)");
+  if (b.other) parts.push(b.other + " other files");
+  return parts.join(" · ") || "nothing";
+}
+function topExtsText(b) {
+  return Object.entries(b.exts).sort((a, c) => c[1] - a[1]).slice(0, 6)
+    .map(([e, n]) => e + " ×" + n).join(", ");
+}
+/* HEIC magic bytes (ftyp brand) — catches HEIC files with a wrong or
+ * missing extension after a failed decode. */
+async function looksLikeHeic(f) {
+  try {
+    const head = new Uint8Array(await f.slice(0, 16).arrayBuffer());
+    const s = String.fromCharCode(...head);
+    return s.slice(4, 8) === "ftyp" && /heic|heix|hevc|heim|heis|mif1|mif2|msf1/.test(s.slice(8, 16));
+  } catch (e) { return false; }
+}
+/* Decode with createImageBitmap, falling back to <img> — Safari decodes
+ * HEIC/TIFF via img even when createImageBitmap rejects them. */
+async function decodeImage(file) {
+  let firstErr = null;
+  if (typeof createImageBitmap === "function") {
+    try { return await createImageBitmap(file); } catch (e) { firstErr = e; }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve; img.onerror = () => reject(new Error("image decode failed"));
+      img.src = url;
+    });
+    if (!img.naturalWidth) throw new Error("image decode failed");
+    img.width = img.naturalWidth; img.height = img.naturalHeight;
+    return img;
+  } catch (e) { throw firstErr || e; }
+  finally { /* keep URL alive while img is drawn; revoked by caller via close shim */ }
+}
+
 async function sha256Hex(file) {
   const buf = await file.arrayBuffer();
+  if (!crypto.subtle) { /* non-secure context: FNV-1a fallback, scan must not die */
+    const bytes = new Uint8Array(buf); let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (const byte of bytes) { h1 = Math.imul(h1 ^ byte, 0x01000193); h2 = Math.imul(h2 + byte, 0x85ebca6b); }
+    return "fnv" + (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16) + bytes.length;
+  }
   const hash = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -455,8 +567,8 @@ function toGray(data) {
 }
 
 async function analyze(file) {
-  const bitmap = await createImageBitmap(file);
-  const w = bitmap.width, h = bitmap.height;
+  const bitmap = await decodeImage(file);
+  const w = bitmap.width || bitmap.naturalWidth, h = bitmap.height || bitmap.naturalHeight;
   // sharpness: Laplacian variance on downscaled copy (max 512px)
   const scale = Math.min(1, 512 / Math.max(w, h));
   const sw = Math.max(3, Math.round(w * scale)), sh = Math.max(3, Math.round(h * scale));
@@ -656,32 +768,82 @@ async function scanPhotos() {
 }
 async function scanPhotosInner() {
   photos = []; skipped = [];
-  const candidates = sourceFiles.filter(f => SUPPORTED.includes(extOf(f.name)) || [".heic",".heif"].includes(extOf(f.name)));
+  const b = breakdownOf(sourceFiles);
+  const classified = sourceFiles.map(f => ({ f, c: classifyFile(f) }));
+  const candidates = classified.filter(x => x.c.attempt);
+  for (const { f, c } of classified) {
+    if (c.attempt) continue;
+    skipped.push({ name: f._relPath || f.name, reason:
+      c.kind === "video" ? "video — Tessavue sorts photos only"
+      : c.kind === "raw" ? "camera RAW — export a JPG copy first"
+      : "not a photo file (" + (c.ext || "no extension") + ")" });
+  }
+  lastScanInfo = { found: sourceFiles.length, attempted: candidates.length, breakdown: b };
   if (!candidates.length) {
-    status("No supported photos found in that folder (JPG, PNG, WebP, GIF, BMP). Choose a folder with photos, then Scan.");
+    renderScanProblem(b, 0, skipped);
+    status("Found " + sourceFiles.length + " files, scanned 0 — none are photos this browser can read: " +
+      breakdownText(b) + ".");
     updateSortFlow(); return false;
   }
   let done = 0;
   await progressStart("Scanning photos", candidates.length);
-  for (const f of candidates) {
+  for (const { f, c } of candidates) {
     if (workCancelled) { progressCancelled(done, candidates.length, "Scan"); return false; }
     progressUpdate(done, candidates.length, "Analyzing + hashing", f.name); await yieldFrame();
-    if ([".heic",".heif"].includes(extOf(f.name))) {
-      skipped.push({ name: f.name, reason: "HEIC not supported in browser — convert to JPG first" });
+    if (!f.size) {
+      skipped.push({ name: f._relPath || f.name, reason: "empty file (0 bytes)" });
     } else {
       try { photos.push(await analyze(f)); }
-      catch (e) { skipped.push({ name: f.name, reason: "could not read image" }); }
+      catch (e) {
+        const heic = c.kind === "heic" || await looksLikeHeic(f);
+        skipped.push({ name: f._relPath || f.name, reason: heic
+          ? "HEIC — this browser can't decode it (Safari on Mac/iPhone usually can; Chrome/Edge can't). Convert to JPG first"
+          : c.kind === "tiff"
+            ? "TIFF — this browser can't decode it. Convert to JPG first"
+            : "could not decode image (corrupt or unsupported variant)" });
+      }
     }
     progressUpdate(++done, candidates.length, "Analyzing + hashing", f.name); await yieldFrame();
   }
   progressUpdate(candidates.length, candidates.length, "Grouping duplicates", "Finding best copies…"); await yieldFrame();
   groupPhotos(photos);
-  render();
   { const c = counts(); trackUsage("scan", { total: photos.length, good: c.good,
-      duplicates: c.duplicates, review: c.review, skipped: skipped.length }); }
+      duplicates: c.duplicates, review: c.review, skipped: skipped.length,
+      found: sourceFiles.length, attempted: candidates.length }); }
+  if (!photos.length) {
+    progressUpdate(candidates.length, candidates.length, "Scan finished — 0 photos could be read",
+      "See breakdown below");
+    if ($("workCancel")) $("workCancel").style.display = "none";
+    setWorkButtons(false);
+    renderScanProblem(b, candidates.length, skipped);
+    status("Found " + sourceFiles.length + " files · tried " + candidates.length +
+      " · scanned 0. See why below.");
+    updateSortFlow(); return false;
+  }
   progressEnd("Scan complete", candidates.length);
   render(); updateSortFlow();
-  return photos.length > 0;
+  return true;
+}
+/* Big, plain explanation when 0 photos scan — never a silent 0. */
+function renderScanProblem(b, attempted, skippedList) {
+  const out = $("out"); if (!out) return;
+  const found = sourceFiles.length;
+  const groups = {};
+  (skippedList || []).forEach(s => { groups[s.reason] = (groups[s.reason] || 0) + 1; });
+  let help = "";
+  if (b.heic) help += "<p><b>" + b.heic + " HEIC photos</b> (iPhone format). Safari on a Mac/iPhone can usually open them — try Tessavue in Safari. Chrome/Edge cannot decode HEIC. To convert: on iPhone, Photos → select → Share → Save as JPG (or AirDrop to a Mac and export JPEG from Preview). For future photos: iPhone Settings → Camera → Formats → Most Compatible.</p>";
+  if (b.video) help += "<p><b>" + b.video + " videos</b> are not sorted — Tessavue sorts photos only.</p>";
+  if (b.raw) help += "<p><b>" + b.raw + " camera RAW files</b> — export JPG copies from your camera app/Lightroom, then scan those.</p>";
+  if (b.tiff) help += "<p><b>" + b.tiff + " TIFF files</b> — convert to JPG if this browser could not read them.</p>";
+  if (!help) help = "<p>Choose a folder containing JPG, PNG, WebP, GIF, BMP or AVIF photos, then Scan again.</p>";
+  out.innerHTML = '<div class="scan-problem card"><h2>Found ' + found + " files · tried " + attempted +
+    " · scanned 0</h2><p>" + esc(breakdownText(b)) + "</p><p class=small>File types: " +
+    esc(topExtsText(b)) + "</p>" + help +
+    (Object.keys(groups).length
+      ? "<h3>Why each file was skipped</h3>" + Object.entries(groups)
+          .sort((a, c) => c[1] - a[1])
+          .map(([r, n]) => '<div class="small">' + n + " × " + esc(r) + "</div>").join("")
+      : "") + "</div>";
 }
 on("scanBtn", "onclick", () => { scanPhotos(); });
 
@@ -700,18 +862,28 @@ function safeName(name) {
 
 function render() {
   const c = counts();
-  status("Good: " + c.good + " · Duplicates: " + c.duplicates + " · Review: " + c.review +
+  const info = lastScanInfo;
+  status((info ? "Found " + info.found + " · tried " + info.attempted + " · scanned " + photos.length + " — " : "") +
+         "Good: " + c.good + " · Duplicates: " + c.duplicates + " · Review: " + c.review +
          " · Skipped: " + skipped.length + " — click a photo to edit it in the Editor.");
-  $("out").innerHTML = ["good","duplicates","review"].map(cat =>
+  const groups = {};
+  skipped.forEach(s => { (groups[s.reason] = groups[s.reason] || []).push(s.name); });
+  $("out").innerHTML =
+    (info ? '<p class="small scan-summary">Found ' + info.found + " files (" + esc(breakdownText(info.breakdown)) +
+      ") · tried " + info.attempted + " · scanned " + photos.length + " · skipped " + skipped.length + "</p>" : "") +
+    ["good","duplicates","review"].map(cat =>
     "<h2>" + cat + " (" + c[cat] + ")</h2><div class=grid>" +
     photos.filter(p => p.category === cat).map(p =>
       '<div class=card data-name="' + esc(p.name) + '"><img src="' + p.url + '" alt="">' +
       "<div class=small><b>" + esc(p.name) + "</b><br><span class=score>Grade " + photoGrade(p) + " · Score " + p.score + "/100</span> · " +
       p.megapixels + "MP<br>Sharp " + p.sharpness + " · Bright " + p.brightness + "<br>" + esc(p.reason) +
       "</div></div>").join("") + "</div>").join("") +
-    (skipped.length ? "<h2>Skipped</h2>" + skipped.map(s =>
-      "<div class=small>" + esc(s.name) + " — " + esc(s.reason) + "</div>").join("") : "");
-  document.querySelectorAll(".card").forEach(card => {
+    (skipped.length ? "<h2>Skipped (" + skipped.length + ")</h2>" +
+      Object.entries(groups).sort((a, g) => g[1].length - a[1].length).map(([reason, names]) =>
+        '<div class="small"><b>' + names.length + " ×</b> " + esc(reason) + "<br>" +
+        names.slice(0, 10).map(esc).join(", ") +
+        (names.length > 10 ? " … and " + (names.length - 10) + " more" : "") + "</div>").join("") : "");
+  document.querySelectorAll(".card[data-name]").forEach(card => {
     card.onclick = () => handoffToEditor(photos.find(p => p.name === card.dataset.name));
   });
 }
@@ -1355,7 +1527,7 @@ function renderFolderStrip(files, folderName) {
   if (!strip || !thumbs) return;
   folderThumbUrls.forEach(u => URL.revokeObjectURL(u)); folderThumbUrls = [];
   folderChecked.clear();
-  folderFiles = files.filter(f => SUPPORTED.includes(extOf(f.name)))
+  folderFiles = files.filter(f => classifyFile(f).attempt)
     .sort((a, b) => a.name.localeCompare(b.name));
   strip.hidden = false;
   $("folderStripTitle").textContent = folderName || "Folder photos";
@@ -1363,7 +1535,7 @@ function renderFolderStrip(files, folderName) {
     (folderFiles.length > 200 ? " · showing first 200" : "");
   thumbs.innerHTML = "";
   if (!folderFiles.length) {
-    thumbs.innerHTML = '<p class="small">No supported photos (JPG, PNG, WebP, GIF, BMP) in that folder.</p>';
+    thumbs.innerHTML = '<p class="small">No readable photos in that folder. ' + esc(breakdownText(breakdownOf(files))) + '.</p>';
     updateFolderSelectionUI(); return;
   }
   folderFiles.slice(0, 200).forEach(f => {

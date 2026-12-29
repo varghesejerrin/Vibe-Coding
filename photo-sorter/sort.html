@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Sort photos into good, duplicates and review, privately in your browser."><title>Tessavue — Sort</title><link rel="stylesheet" href="photo-sorter.css?v=28"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/logo.svg"></head><body data-page="sort" class="auth-pending"><header class="nav"><div class="nav-inner">
+<meta name="description" content="Sort photos into good, duplicates and review, privately in your browser."><title>Tessavue — Sort</title><link rel="stylesheet" href="photo-sorter.css?v=29"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/logo.svg"></head><body data-page="sort" class="auth-pending"><header class="nav"><div class="nav-inner">
     <a class="brand" href="index.html" aria-label="Tessavue home"><img class="brand-logo" src="assets/logo.svg" alt="" width="28" height="28"><span>Tessavue</span></a>
     <button data-gated id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
     <nav data-gated class="nav-links" id="navLinks" aria-label="Pages">
@@ -26,8 +26,8 @@
           <p class="card-sub">Where your pictures are.</p>
           <button id="srcBtn" class="btn btn-primary" type="button">Choose source folder…</button>
           <span class="folder-name" id="srcName">none chosen</span>
-          <input id="srcFallback" type="file" webkitdirectory multiple accept="image/*" hidden>
-          <div class="hint">JPG, PNG, WebP, GIF, BMP. HEIC can't be read by browsers yet — convert to JPG first.</div>
+          <input id="srcFallback" type="file" webkitdirectory multiple hidden>
+          <div class="hint">JPG, PNG, WebP, GIF, BMP, AVIF scan directly. HEIC (iPhone) is tried too — Safari can usually read it, Chrome/Edge can't; convert those to JPG. Videos/RAW are counted and explained, not sorted.</div>
         </div>
 
         <div class="picker card reveal">
@@ -60,8 +60,8 @@
     </div>
   </section>
 
-</main><footer data-gated class="footer"><div class="wrap footer-inner"><span>Tessavue · by Tesseract Photography · A KJV Holdings tool</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a> · <a href="about.html">About</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+</main><footer data-gated class="footer"><div class="wrap footer-inner"><span>© KJV Holding Company</span><span><a href="index.html">Home</a> · <a href="sort.html">Sort</a> · <a href="editor.html">Editor</a> · <a href="about.html">About</a></span></div></footer><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=28"></script><script src="auth.js?v=28"></script>
-<script src="main.js?v=28"></script><script src="design.js?v=28"></script><script src="tour.js?v=28"></script></body></html>
+<script src="firebase-config.js?v=29"></script><script src="auth.js?v=29"></script>
+<script src="main.js?v=29"></script><script src="design.js?v=29"></script><script src="tour.js?v=29"></script></body></html>
