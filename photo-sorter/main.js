@@ -16,6 +16,13 @@ const status = msg => { const el = $("status"); if (el) el.textContent = msg; };
 const on = (id, ev, fn) => { const el = $(id); if (el) el[ev] = fn; };
 const show = (id, disp) => { const el = $(id); if (el) el.style.display = disp; };
 if (!hasFS && $("fsWarn")) $("fsWarn").style.display = "block";
+/* Analytics must never break scan/sort: auth.js normally defines
+ * window.trackUsage, but if it failed to load (cache/network), scan
+ * previously threw after grouping and left buttons disabled. */
+const trackUsage = (...args) => {
+  try { if (typeof window.trackUsage === "function") window.trackUsage(...args); }
+  catch (e) { /* ignore analytics errors */ }
+};
 
 /* ---------- login gating (local mode when Firebase not connected) ---------- */
 function setToolEnabled(on) {
@@ -639,8 +646,21 @@ function groupPhotos(list) {
 }
 
 async function scanPhotos() {
+  try { return await scanPhotosInner(); }
+  catch (e) {
+    console.error("Scan failed:", e);
+    setWorkButtons(false); updateSortFlow();
+    status("Scan stopped: " + ((e && e.message) || e) + " — tap Scan photos to try again. Originals untouched.");
+    return false;
+  }
+}
+async function scanPhotosInner() {
   photos = []; skipped = [];
   const candidates = sourceFiles.filter(f => SUPPORTED.includes(extOf(f.name)) || [".heic",".heif"].includes(extOf(f.name)));
+  if (!candidates.length) {
+    status("No supported photos found in that folder (JPG, PNG, WebP, GIF, BMP). Choose a folder with photos, then Scan.");
+    updateSortFlow(); return false;
+  }
   let done = 0;
   await progressStart("Scanning photos", candidates.length);
   for (const f of candidates) {
@@ -745,12 +765,18 @@ async function sortPhotos(skipConfirm) {
   updateSortFlow(); return true;
 }
 on("sortBtn", "onclick", async () => {
-  if (!photos.length && sourceFiles.length && destHandle) {
-    if (!confirm("Scan " + sourceFiles.length + " files, then copy sorted photos into good/ duplicates/ review/ inside " +
-                 destHandle.name + "? Originals stay untouched.")) return;
-    if (await scanPhotos()) await sortPhotos(true);
-  } else {
-    await sortPhotos(false);
+  try {
+    if (!photos.length && sourceFiles.length && destHandle) {
+      if (!confirm("Scan " + sourceFiles.length + " files, then copy sorted photos into good/ duplicates/ review/ inside " +
+                   destHandle.name + "? Originals stay untouched.")) return;
+      if (await scanPhotos()) await sortPhotos(true);
+    } else {
+      await sortPhotos(false);
+    }
+  } catch (e) {
+    console.error("Sort failed:", e);
+    setWorkButtons(false); updateSortFlow();
+    status("Sort stopped: " + ((e && e.message) || e) + " — originals untouched. Tap Sort now to try again.");
   }
 });
 
