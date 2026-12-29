@@ -309,6 +309,49 @@ if (window.PSAuth) {
   });
 }
 
+
+/* ---------- working progress (scan / sort / auto-fix) ---------- */
+let workCancelled = false;
+const yieldFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+function setWorkButtons(busy) {
+  ["scanBtn","sortBtn","batchBtn","srcBtn","dstBtn"].forEach(id => { if ($(id)) $(id).disabled = busy; });
+  if (!busy) {
+    if ($("scanBtn")) $("scanBtn").disabled = sourceFiles.length === 0;
+    if ($("sortBtn")) $("sortBtn").disabled = photos.length === 0;
+    if ($("batchBtn")) $("batchBtn").disabled = !photos.some(p => p.category === "good");
+  }
+}
+function progressUpdate(done, total, stage, file) {
+  const box = $("workProgress"); if (!box) { status(stage + " " + done + " / " + total); return; }
+  const pct = total ? Math.min(100, Math.round(done / total * 100)) : 100;
+  box.hidden = false; box.classList.toggle("done", pct >= 100);
+  $("workStage").textContent = stage;
+  $("workFile").textContent = file || (pct >= 100 ? "Complete" : "Working…");
+  $("workPct").textContent = pct + "%";
+  $("workBar").style.width = pct + "%";
+  $("workBarWrap").setAttribute("aria-valuenow", pct);
+  $("workCount").textContent = done + " of " + total + " photos";
+  $("workLeft").textContent = (100 - pct) + "% left";
+  status(stage + " " + done + " / " + total + " · " + pct + "% done · " + (100 - pct) + "% left");
+}
+async function progressStart(stage, total) {
+  workCancelled = false; setWorkButtons(true);
+  if ($("workCancel")) $("workCancel").style.display = "";
+  progressUpdate(0, total, stage, "Starting…"); await yieldFrame();
+}
+function progressEnd(stage, total, msg) {
+  progressUpdate(total, total, stage, "Complete");
+  if ($("workCancel")) $("workCancel").style.display = "none";
+  setWorkButtons(false); if (msg) status(msg);
+}
+function progressCancelled(done, total, stage) {
+  progressUpdate(done, total, stage + " cancelled", "Stopped — finished photos stay as they are");
+  if ($("workCancel")) $("workCancel").style.display = "none";
+  setWorkButtons(false);
+  status(stage + " cancelled at " + done + " / " + total + ". Originals untouched.");
+}
+on("workCancel", "onclick", () => { workCancelled = true; status("Cancelling after current photo…"); });
+
 /* ---------- folder picking ---------- */
 async function collectFromHandle(dirHandle, prefix) {
   const files = [];
@@ -571,20 +614,25 @@ on("scanBtn", "onclick", async () => {
   photos = []; skipped = [];
   const candidates = sourceFiles.filter(f => SUPPORTED.includes(extOf(f.name)) || [".heic",".heif"].includes(extOf(f.name)));
   let done = 0;
+  await progressStart("Scanning photos", candidates.length);
   for (const f of candidates) {
-    status("Scanning… " + (++done) + " / " + candidates.length + " — " + f.name);
+    if (workCancelled) { progressCancelled(done, candidates.length, "Scan"); return; }
+    progressUpdate(done, candidates.length, "Analyzing + hashing", f.name); await yieldFrame();
     if ([".heic",".heif"].includes(extOf(f.name))) {
-      skipped.push({ name: f.name, reason: "HEIC not supported in browser — convert to JPG first" }); continue;
+      skipped.push({ name: f.name, reason: "HEIC not supported in browser — convert to JPG first" });
+    } else {
+      try { photos.push(await analyze(f)); }
+      catch (e) { skipped.push({ name: f.name, reason: "could not read image" }); }
     }
-    try { photos.push(await analyze(f)); }
-    catch (e) { skipped.push({ name: f.name, reason: "could not read image" }); }
+    progressUpdate(++done, candidates.length, "Analyzing + hashing", f.name); await yieldFrame();
   }
+  progressUpdate(candidates.length, candidates.length, "Grouping duplicates", "Finding best copies…"); await yieldFrame();
   groupPhotos(photos);
   render();
   { const c = counts(); trackUsage("scan", { total: photos.length, good: c.good,
       duplicates: c.duplicates, review: c.review, skipped: skipped.length }); }
-  $("sortBtn").disabled = photos.length === 0;
-  $("batchBtn").disabled = !photos.some(p => p.category === "good");
+  progressEnd("Scan complete", candidates.length);
+  render();
 });
 
 function counts() {
@@ -640,19 +688,28 @@ on("sortBtn", "onclick", async () => {
     if (!confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
                  destHandle.name + "? Originals stay untouched.")) return;
     let done = 0;
+    await progressStart("Sorting photos", photos.length);
     for (const p of photos) {
-      status("Copying… " + (++done) + " / " + photos.length);
+      if (workCancelled) { progressCancelled(done, photos.length, "Sort"); return; }
+      progressUpdate(done, photos.length, "Copying to " + p.category + "/", p.name); await yieldFrame();
       await writeToDest(p.category, safeName(p.name), p.file);
+      progressUpdate(++done, photos.length, "Copying photos", p.name); await yieldFrame();
     }
-    status("Done — copied " + photos.length + " photos into " + destHandle.name + ". Originals untouched.");
+    progressEnd("Sort complete", photos.length,
+      "Done — copied " + photos.length + " photos into " + destHandle.name + ". Originals untouched.");
     { const c = counts(); trackUsage("sort", { total: photos.length, good: c.good,
         duplicates: c.duplicates, review: c.review }); }
   } else {
-    status("Building ZIP…");
     const entries = [];
     for (const p of photos) entries.push({ path: p.category + "/" + safeName(p.name), blob: p.file });
-    downloadBlob(await makeZip(entries), "tessavue-sorted.zip");
-    status("Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside.");
+    await progressStart("Building ZIP", entries.length);
+    const zip = await makeZip(entries, async (done, total, name) => {
+      progressUpdate(done, total, "Packing ZIP", name); await yieldFrame();
+    });
+    if (workCancelled) { progressCancelled(0, entries.length, "ZIP"); return; }
+    downloadBlob(zip, "tessavue-sorted.zip");
+    progressEnd("Sort complete", entries.length,
+      "Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside.");
     trackUsage("zip_download", { total: photos.length });
   }
 });
@@ -674,11 +731,13 @@ function crc32(bytes) {
   for (let i = 0; i < bytes.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 0xFF];
   return (c ^ -1) >>> 0;
 }
-async function makeZip(entries) {
+async function makeZip(entries, onProgress) {
   const enc = new TextEncoder(), chunks = [], central = [];
   let offset = 0;
   const seen = {};
+  let zipDone = 0;
   for (const e of entries) {
+    if (workCancelled) break;
     let path = e.path;
     if (seen[path]) { const d = path.lastIndexOf("."); path = path.slice(0, d) + "_" + (seen[e.path]++) + path.slice(d); }
     else seen[path] = 1;
@@ -695,6 +754,7 @@ async function makeZip(entries) {
     cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
     central.push(new Uint8Array(cen.buffer), nameBytes);
     offset += 30 + nameBytes.length + data.length;
+    if (onProgress) await onProgress(++zipDone, entries.length, e.path);
   }
   const centralSize = central.reduce((a, c) => a + c.length, 0);
   const end = new DataView(new ArrayBuffer(22));
@@ -1134,20 +1194,24 @@ on("batchBtn", "onclick", async () => {
   if (!confirm("✨ Auto Enhance " + good.length + " good photo" + (good.length === 1 ? "" : "s") +
       "? Each is analysed on its own (exposure, colour, sharpness + recommendations), " +
       "saving enhanced copies to " + where + ". Originals are never overwritten.")) return;
-  const btn = $("batchBtn"); btn.disabled = true;
+  const btn = $("batchBtn");
   const entries = []; let done = 0, failed = 0;
+  await progressStart("Auto-enhancing good photos", good.length);
   for (const p of good) {
-    btn.textContent = "✨ Enhancing… " + (++done) + " / " + good.length;
-    status("✨ Auto-enhancing good photos… " + done + " / " + good.length + " — " + p.name);
+    if (workCancelled) { btn.textContent = "✨ Auto Enhance good photos"; progressCancelled(done, good.length, "Auto-enhance"); return; }
+    btn.textContent = "✨ Enhancing… " + (done + 1) + " / " + good.length;
+    progressUpdate(done, good.length, "Enhancing", p.name); await yieldFrame();
     try {
       const blob = await editedBlob(p, recommendedSettings(p));
       if (destHandle) await writeToDest("enhanced", safeName(editedName(p.name)), blob);
       else entries.push({ path: "enhanced/" + safeName(editedName(p.name)), blob });
     } catch (e) { failed++; }
+    progressUpdate(++done, good.length, "Enhancing", p.name); await yieldFrame();
   }
   if (!destHandle && entries.length) downloadBlob(await makeZip(entries), "tessavue-enhanced.zip");
-  btn.textContent = "✨ Auto Enhance good photos"; btn.disabled = false;
-  status("Done — " + (good.length - failed) + " enhanced copies saved to " + where +
+  btn.textContent = "✨ Auto Enhance good photos";
+  progressEnd("Auto-enhance complete", good.length,
+    "Done — " + (good.length - failed) + " enhanced copies saved to " + where +
     (failed ? " · " + failed + " failed" : "") + ". Originals untouched.");
   trackUsage("batch_auto_enhance_good", { count: good.length - failed });
 });
