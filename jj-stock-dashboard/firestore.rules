@@ -1,0 +1,26 @@
+rules_version = '2';
+// JJ Stocks — ADD the jj_dashboard match below to the existing
+// photo-sorter-kjv rules (do not replace Tessavue users/usage_events
+// rules). Only verified Jerrin + Jobin can read. Nobody writes from
+// the web client; seeding/updating is done by Jerrin in Firebase
+// Console (console bypasses rules) or an approved local script.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function jjAllowed() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email in [
+          "varghesejerrinjoe@gmail.com",
+          "jobintv@gmail.com"
+        ];
+    }
+    match /jj_dashboard/{docId} {
+      allow read: if jjAllowed();
+      allow write: if false;
+    }
+    // Keep existing Tessavue matches here. Everything else denied:
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
