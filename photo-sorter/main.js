@@ -1080,39 +1080,117 @@ function render() {
   });
 }
 
-/* ---------- writing sorted copies ---------- */
+/* ---------- writing sorted copies ----------
+ * Copy-stuck fix (900 RAW, frozen at 10%): the old loop did one giant
+ * writable.write(file) per RAW with no heartbeat, no timeout and no
+ * per-file error handling — one slow/hung write (external drive, cloud
+ * folder, permission stall) froze progress forever and Cancel could
+ * not interrupt it. Now: 4 MB streamed chunks, a 1s heartbeat showing
+ * current file + MB copied/total + elapsed, a stall timeout per chunk
+ * (abort + skip that file, keep going), failures collected and
+ * reported at the end, Cancel honoured between chunks. */
+const COPY_CHUNK = 4 * 1024 * 1024;
+const COPY_STALL_MS = 45000;   // no chunk progress for this long = hung
+function fmtBytes(n) {
+  if (!n && n !== 0) return "?";
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " KB";
+  if (n < 1024 * 1024 * 1024) return (n / 1048576).toFixed(1) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+function withStallTimeout(promise, ms, label) {
+  let t;
+  const timeout = new Promise((_, rej) => {
+    t = setTimeout(() => rej(new Error(label + " stalled — no progress for " +
+      Math.round(ms / 1000) + "s (drive asleep, cloud folder, or permission hang)")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(t));
+}
+const cancelError = () => { const e = new Error("cancelled"); e.tessavueCancel = true; return e; };
+
 async function uniqueHandle(dir, name) {
   const dot = name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
   let candidate = name, n = 1;
-  while (true) {
-    try { await dir.getFileHandle(candidate); candidate = stem + "_" + (n++) + ext; }
-    catch (e) { return dir.getFileHandle(candidate, { create: true }); }
+  while (n <= 999) {
+    try {
+      await withStallTimeout(dir.getFileHandle(candidate), 15000, "Checking destination for " + candidate);
+      candidate = stem + "_" + (n++) + ext;
+    } catch (e) {
+      if (/stalled/.test(e.message || "")) throw e;
+      return withStallTimeout(dir.getFileHandle(candidate, { create: true }), 15000,
+        "Creating " + candidate + " in destination");
+    }
   }
+  throw new Error("Too many copies of " + name + " already in destination");
 }
-async function writeToDest(category, name, blob) {
-  const dir = await destHandle.getDirectoryHandle(category, { create: true });
+/* onBeat(copiedBytes, totalBytes) is called per chunk and every second
+ * while a chunk is in flight, so the UI never looks frozen. */
+async function writeToDest(category, name, blob, onBeat) {
+  const dir = await withStallTimeout(
+    destHandle.getDirectoryHandle(category, { create: true }), 15000,
+    "Opening " + category + "/ in destination (permission?)");
   const fh = await uniqueHandle(dir, name);
-  const writable = await fh.createWritable();
-  await writable.write(blob); await writable.close();
+  const writable = await withStallTimeout(fh.createWritable(), 15000, "Opening " + name + " for writing");
+  const total = blob.size || 0;
+  let copied = 0;
+  const beat = onBeat ? setInterval(() => onBeat(copied, total), 1000) : null;
+  try {
+    for (let off = 0; off < total || (total === 0 && off === 0); off += COPY_CHUNK) {
+      if (workCancelled) throw cancelError();
+      const chunk = blob.slice(off, Math.min(total, off + COPY_CHUNK));
+      await withStallTimeout(writable.write(chunk), COPY_STALL_MS, "Copying " + name);
+      copied += chunk.size;
+      if (onBeat) onBeat(copied, total);
+      await yieldFrame();
+      if (total === 0) break;
+    }
+    await withStallTimeout(writable.close(), COPY_STALL_MS, "Finishing " + name);
+  } catch (e) {
+    try { if (writable.abort) await writable.abort(); } catch (_) {}
+    throw e;
+  } finally { if (beat) clearInterval(beat); }
 }
 
 async function sortPhotos(skipConfirm) {
   if (destHandle) {
     if (!skipConfirm && !confirm("Copy " + photos.length + " photos into good/ duplicates/ review/ inside " +
                  destHandle.name + "? Originals stay untouched.")) return false;
-    let done = 0;
+    let done = 0, copied = 0;
+    const failures = [];
+    const totalBytes = photos.reduce((a, p) => a + (p.file.size || 0), 0);
+    let copiedBytes = 0;
     await progressStart("Sorting photos", photos.length,
       "{done} copies already written to " + destHandle.name + " will stay there (they cannot be undone here).");
     for (const p of photos) {
       if (workCancelled) { progressCancelled(done, photos.length, "Sort",
-        done ? done + " copies already written to " + destHandle.name + " stay there — delete them in Finder/Explorer if unwanted." : ""); return; }
-      progressUpdate(done, photos.length, "Copying to " + p.category + "/", p.name); await yieldFrame();
-      await writeToDest(p.category, safeName(p.name), p.file);
-      progressUpdate(++done, photos.length, "Copying photos", p.name); await yieldFrame();
+        copied ? copied + " copies already written to " + destHandle.name + " stay there — delete them in Finder/Explorer if unwanted." : ""); return; }
+      const started = Date.now();
+      const label = () => p.name + " · " + fmtBytes(p.file.size) + " → " + p.category + "/" +
+        " · total " + fmtBytes(copiedBytes) + " / " + fmtBytes(totalBytes) +
+        " · " + Math.round((Date.now() - started) / 1000) + "s on this file";
+      progressUpdate(done, photos.length, "Copying to " + p.category + "/", label()); await yieldFrame();
+      try {
+        await writeToDest(p.category, safeName(p.name), p.file, (fileCopied) => {
+          progressUpdate(done, photos.length, "Copying to " + p.category + "/",
+            label() + " · " + fmtBytes(fileCopied) + " of this file");
+        });
+        copied++; copiedBytes += p.file.size || 0;
+      } catch (e) {
+        if (e && e.tessavueCancel) { progressCancelled(done, photos.length, "Sort",
+          copied ? copied + " copies already written to " + destHandle.name + " stay there — delete them in Finder/Explorer if unwanted." : ""); return; }
+        console.error("Copy failed:", p.name, e);
+        failures.push(p.name + " (" + ((e && e.message) || e) + ")");
+      }
+      progressUpdate(++done, photos.length, "Copying photos",
+        label() + (failures.length ? " · " + failures.length + " failed, skipped" : ""));
+      await yieldFrame();
     }
-    progressEnd("Sort complete", photos.length,
-      "Done — copied " + photos.length + " photos into " + destHandle.name + ". Originals untouched.");
+    progressEnd(failures.length ? "Sort complete with failures" : "Sort complete", photos.length,
+      "Done — copied " + copied + " of " + photos.length + " photos (" + fmtBytes(copiedBytes) +
+      ") into " + destHandle.name + ". Originals untouched." +
+      (failures.length ? " FAILED " + failures.length + " (skipped, tap Sort now to retry): " +
+        failures.slice(0, 5).join("; ") + (failures.length > 5 ? " … and " + (failures.length - 5) + " more" : "") : ""));
     { const c = counts(); trackUsage("sort", { total: photos.length, good: c.good,
         duplicates: c.duplicates, review: c.review }); }
   } else {
@@ -1126,7 +1204,10 @@ async function sortPhotos(skipConfirm) {
       "No ZIP was downloaded."); return; }
     downloadBlob(zip, "tessavue-sorted.zip");
     progressEnd("Sort complete", entries.length,
-      "Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside.");
+      "Downloaded tessavue-sorted.zip with good/ duplicates/ review/ inside." +
+      (zip.tessavueFailures && zip.tessavueFailures.length
+        ? " FAILED " + zip.tessavueFailures.length + " (not in ZIP): " +
+          zip.tessavueFailures.slice(0, 5).join("; ") : ""));
     trackUsage("zip_download", { total: photos.length });
   }
   updateSortFlow(); return true;
@@ -1160,8 +1241,11 @@ function crc32(bytes) {
   return (c ^ -1) >>> 0;
 }
 async function makeZip(entries, onProgress) {
-  const enc = new TextEncoder(), chunks = [], central = [];
-  let offset = 0;
+  /* Chunked CRC + Blob-slice parts: never loads a whole RAW (or all
+   * 900 of them) into memory. Per-file stall timeout + skip/report,
+   * heartbeat per chunk, Cancel between chunks. */
+  const enc = new TextEncoder(), chunks = [], central = [], failures = [];
+  let offset = 0, written = 0;
   const seen = {};
   let zipDone = 0;
   for (const e of entries) {
@@ -1169,27 +1253,51 @@ async function makeZip(entries, onProgress) {
     let path = e.path;
     if (seen[path]) { const d = path.lastIndexOf("."); path = path.slice(0, d) + "_" + (seen[e.path]++) + path.slice(d); }
     else seen[path] = 1;
-    const data = new Uint8Array(await e.blob.arrayBuffer());
-    const nameBytes = enc.encode(path), crc = crc32(data);
-    const head = new DataView(new ArrayBuffer(30));
-    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true);
-    head.setUint32(14, crc, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
-    head.setUint16(26, nameBytes.length, true);
-    chunks.push(new Uint8Array(head.buffer), nameBytes, data);
-    const cen = new DataView(new ArrayBuffer(46));
-    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
-    cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
-    cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
-    central.push(new Uint8Array(cen.buffer), nameBytes);
-    offset += 30 + nameBytes.length + data.length;
-    if (onProgress) await onProgress(++zipDone, entries.length, e.path);
+    try {
+      let crcState = -1;
+      const size = e.blob.size || 0;
+      for (let off = 0; off < size; off += COPY_CHUNK) {
+        if (workCancelled) throw cancelError();
+        const buf = new Uint8Array(await withStallTimeout(
+          e.blob.slice(off, Math.min(size, off + COPY_CHUNK)).arrayBuffer(),
+          COPY_STALL_MS, "Reading " + path + " for ZIP"));
+        for (let i = 0; i < buf.length; i++)
+          crcState = (crcState >>> 8) ^ CRC_TABLE[(crcState ^ buf[i]) & 0xFF];
+        if (onProgress) await onProgress(zipDone, entries.length,
+          path + " · " + fmtBytes(Math.min(size, off + COPY_CHUNK)) + " / " + fmtBytes(size));
+        await yieldFrame();
+      }
+      const crc = (crcState ^ -1) >>> 0;
+      const nameBytes = enc.encode(path);
+      const head = new DataView(new ArrayBuffer(30));
+      head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true);
+      head.setUint32(14, crc, true); head.setUint32(18, size, true); head.setUint32(22, size, true);
+      head.setUint16(26, nameBytes.length, true);
+      chunks.push(new Uint8Array(head.buffer), nameBytes);
+      for (let off = 0; off < size; off += COPY_CHUNK)
+        chunks.push(e.blob.slice(off, Math.min(size, off + COPY_CHUNK)));
+      const cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+      cen.setUint32(16, crc, true); cen.setUint32(20, size, true); cen.setUint32(24, size, true);
+      cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
+      central.push(new Uint8Array(cen.buffer), nameBytes);
+      offset += 30 + nameBytes.length + size;
+      written++;
+    } catch (err) {
+      if (err && err.tessavueCancel) break;
+      console.error("ZIP entry failed:", path, err);
+      failures.push(path + " (" + ((err && err.message) || err) + ")");
+    }
+    if (onProgress) await onProgress(++zipDone, entries.length, path);
   }
   const centralSize = central.reduce((a, c) => a + c.length, 0);
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint16(8, written, true); end.setUint16(10, written, true);
   end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
-  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+  const zip = new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+  zip.tessavueFailures = failures;
+  return zip;
 }
 
 /* ---------- pro editing ---------- */
