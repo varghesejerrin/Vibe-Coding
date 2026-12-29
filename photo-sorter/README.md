@@ -2,7 +2,7 @@
 
 **Your photos. Sorted. Beautifully.**
 
-Release: `v1.0.0-2026-12-29` · PR29 (footer shows this on every page)
+Release: `v1.0.0-2026-12-29` · PR30 (footer shows this on every page)
 
 > Release process: bump `TESSAVUE_RELEASE` in `design.js` (and the
 > `?v=` cache-bust on changed assets) on **every** release/PR merge,
@@ -148,7 +148,7 @@ Analysis runs on downscaled copies for speed; export is full-res.
 
 ## Supported formats
 
-JPG, PNG, WebP, GIF, BMP (browser version). HEIC/HEIF are listed as skipped —
+JPG, PNG, WebP, GIF, BMP, AVIF (browser version). Camera RAW (CR2/CR3/NEF/ARW/DNG/ORF/RW2/RAF and more) is scanned from the JPEG preview embedded in the RAW file, locally; sorting copies the original RAW unchanged. RAW files with no embedded preview are counted with that reason. HEIC/HEIF are attempted (Safari) —
 convert to JPG first (e.g. macOS Preview → Export). Corrupt files are skipped.
 
 ## Python backup version (local)
