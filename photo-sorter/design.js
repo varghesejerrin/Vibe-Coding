@@ -8,12 +8,18 @@
   /* Release footer — bump on EVERY release/PR merge so Jerrin can
    * tell at a glance if he is on the latest build. Format:
    * Tessavue v<version>-<date> · PR<number> */
-  var TESSAVUE_RELEASE = "Tessavue v1.0.0-2026-12-29 · PR28";
+  var TESSAVUE_RELEASE = "© KJV Holding Company · Tessavue v1.0.0-2026-12-29 · PR29";
   window.TESSAVUE_RELEASE = TESSAVUE_RELEASE;
   document.querySelectorAll(".footer-inner").forEach(function (el) {
+    /* Company footer on every page: replace the static brand span so
+     * Home/Sort/Editor/About/Admin/login all read the same. */
+    var brand = el.querySelector("span");
+    if (brand) brand.textContent = "© KJV Holding Company";
     var s = document.createElement("span");
     s.className = "release-version";
-    s.textContent = TESSAVUE_RELEASE;
+    /* brand span already says the company; footer reads
+     * "© KJV Holding Company ... Tessavue v... · PR29" */
+    s.textContent = TESSAVUE_RELEASE.replace("© KJV Holding Company · ", "");
     s.style.opacity = ".65"; s.style.fontSize = ".85em"; s.style.whiteSpace = "nowrap";
     el.appendChild(s);
   });
