@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JJ Stocks</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://photo-sorter-kjv.firebaseapp.com; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header class="nav"><div class="brand"><span class="mark">JJ</span> Stocks</div><div id="userBox" hidden><span id="userEmail"></span><button id="logoutBtn" class="ghost">Log out</button></div></header>
+
+<main id="loginView" class="login-wrap" hidden>
+  <section class="login-card">
+    <p class="eyebrow">Private dashboard</p><h1>JJ Stocks</h1>
+    <p class="muted">Access is limited to Jerrin and Jobin.</p>
+    <button id="googleBtn" class="primary">Continue with Google</button>
+    <div class="divider">or with email</div>
+    <label>Email<input id="email" type="email" autocomplete="email"></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password"></label>
+    <button id="emailBtn" class="primary">Submit</button>
+    <p id="loginMsg" class="msg" role="status"></p>
+  </section>
+</main>
+
+<main id="deniedView" class="login-wrap" hidden>
+  <section class="login-card"><h1>Access denied</h1><p class="muted">This account is not on the JJ Stocks allowlist.</p><button id="deniedLogout" class="primary">Log out</button></section>
+</main>
+
+<main id="dashView" hidden>
+  <section class="hero"><p class="eyebrow">NYSE board · private</p><h1>Today’s board.</h1><p id="updated" class="muted"></p></section>
+  <section id="cards" class="cards"></section>
+  <section class="panel"><div class="panel-head"><h2>Jobin only</h2><span id="jTotal"></span></div><div class="table-wrap"><table><thead><tr><th>Ticker</th><th>Qty</th><th>Avg</th><th>Price</th><th>Value</th><th>Profit</th></tr></thead><tbody id="jRows"></tbody></table></div></section>
+  <section class="panel"><div class="panel-head"><h2>Mutual · 50/50</h2><span id="jjTotal"></span></div><div class="table-wrap"><table><thead><tr><th>Ticker</th><th>Qty</th><th>Avg</th><th>Price</th><th>Value</th><th>Profit</th></tr></thead><tbody id="jjRows"></tbody></table></div></section>
+  <p id="dashMsg" class="msg"></p>
+</main>
+<p id="loading" class="loading">Loading…</p>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body></html>
