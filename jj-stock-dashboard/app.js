@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-function show(id){["loginView","deniedView","dashView","loading"].forEach(function(x){$(x).hidden=x!==id})}
+function show(id){["loginView","deniedView","dashView","loading"].forEach(function(x){var el=$(x);el.hidden=x!==id;el.style.display=x===id?"":"none"})}
 function money(n){var s=n<0?"-$":"$";return s+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function cls(n){return n>=0?"pos":"neg"}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -41,12 +41,14 @@ $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("email
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
 function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td></tr>"}).join("")}
 function card(label,value,pl){return "<article class='card'><div class='label'>"+label+"</div><div class='big'>"+money(value)+"</div><div class='"+cls(pl)+"'>"+money(pl)+" profit</div></article>"}
-auth.onAuthStateChanged(function(user){
+var authSeq=0;
+auth.onAuthStateChanged(function(user){var seq=++authSeq;
   if(!user){$("userBox").hidden=true;show("loginView");return}
-  var email=(user.email||"").toLowerCase();
-  if(!user.emailVerified||window.JJ_ALLOWED_EMAILS.indexOf(email)<0){$("userBox").hidden=true;show("deniedView");return}
+  var email=(user.email||"").trim().toLowerCase();
+  var allowed=(window.JJ_ALLOWED_EMAILS||[]).map(function(e){return String(e).trim().toLowerCase()});
+  if(!user.emailVerified||allowed.indexOf(email)<0){$("userBox").hidden=true;$("deniedMsg").textContent=(email||"No email")+(user.emailVerified?"":" · email not verified");show("deniedView");return}
   $("userEmail").textContent=email;$("userBox").hidden=false;show("loading");
-  db.collection("jj_dashboard").doc("current").get().then(function(doc){
+  db.collection("jj_dashboard").doc("current").get().then(function(doc){if(seq!==authSeq)return;
     if(!doc.exists){show("dashView");$("dashMsg").textContent="No data seeded yet. See SETUP.md.";return}
     var d=doc.data(),rows=d.rows||[];
     if((!rows||!rows.length)&&d.rowsJson){
@@ -62,6 +64,6 @@ auth.onAuthStateChanged(function(user){
     renderRows($("jRows"),j);renderRows($("jjRows"),jj);
     $("updated").textContent=d.updatedAt?("Updated "+d.updatedAt):"";
     show("dashView");
-  }).catch(function(e){show("dashView");$("dashMsg").textContent="Could not load data: "+e.message});
+  }).catch(function(e){if(seq!==authSeq)return;show("dashView");$("dashMsg").textContent="Could not load data: "+e.message});
 });
 })();
