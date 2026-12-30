@@ -36,3 +36,11 @@ Hardening: Authentication → Settings → Authorized domains: keep only
 `varghesejerrin.github.io` (+ localhost if testing). Enable App Check
 (reCAPTCHA v3) for Firestore/Auth when ready. The web apiKey is a public
 identifier, not a secret; never commit service-account keys or tokens.
+
+## PR38 votes — rules publish required
+After merging PR38, republish Firestore Rules including the new
+`jj_votes/{email}` match from `firestore.rules` (keep Tessavue +
+`jj_dashboard` rules). Votes store in `jj_votes/<email>`:
+`votes.<SYM>={vote:"buy"|"sell",comment,at}`, `lastSym`, `lastVote`, `lastComment`,
+`updatedAt`. Both Jerrin/Jobin read; each writes only own doc.
+Dashboard banner shows the other's latest vote. No amounts in Git.

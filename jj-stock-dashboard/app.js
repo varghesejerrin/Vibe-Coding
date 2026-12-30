@@ -33,31 +33,107 @@ $("emailBtn").onclick=function(){
 };
 $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("emailBtn").click()});
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
-function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td></tr>"}).join("")}
+var PEOPLE=[["varghesejerrinjoe@gmail.com","Jerrin"],["jobintv@gmail.com","Jobin"]],votesByEmail={},myEmail="",allRows=[];
+function voteIcon(v){return v==="buy"?"🟢 Buy":v==="sell"?"🔴 Sell":"—"}
+function myVote(sym){var d=votesByEmail[myEmail];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}
+function voteCell(sym){var mine=myVote(sym);var md=votesByEmail[myEmail];var myComment=md&&md.votes&&md.votes[sym]?(md.votes[sym].comment||""):"";
+var who=PEOPLE.map(function(pe){var d=votesByEmail[pe[0]];var v=d&&d.votes&&d.votes[sym]?d.votes[sym]:null;return esc(pe[1]+": "+voteIcon(v?v.vote:"")+(v&&v.comment?" \u201c"+v.comment+"\u201d":""))}).join("<br>");
+return "<td class='vote-cell'><button class='vote-btn buy"+(mine==="buy"?" on":"")+"' data-vote='buy' data-sym='"+esc(sym)+"'>🟢 Buy</button><button class='vote-btn sell"+(mine==="sell"?" on":"")+"' data-vote='sell' data-sym='"+esc(sym)+"'>🔴 Sell</button><div class='vote-comment'><input class='comment-input' data-sym='"+esc(sym)+"' maxlength='140' placeholder='Why? comment…' value='"+esc(myComment)+"'><button class='comment-save' data-sym='"+esc(sym)+"'>Save</button></div><span class='vote-who'>"+who+"</span></td>"}
+function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
+function rerenderVotes(){if(!allRows.length)return;var ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("comment-input"))return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
+function saveVote(sym,vote){var inp=document.querySelector(".comment-input[data-sym='"+sym+"']");var comment=inp?inp.value.trim().slice(0,140):"";
+var upd={};upd["votes."+sym]={vote:vote,comment:comment,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.lastComment=comment;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).catch(function(err){$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
+document.addEventListener("click",function(e){if(!myEmail)return;
+var cs=e.target.closest?e.target.closest(".comment-save"):null;
+if(cs){var s2=cs.getAttribute("data-sym");saveVote(s2,myVote(s2)||"buy");return}
+var b=e.target.closest?e.target.closest(".vote-btn"):null;if(!b)return;saveVote(b.getAttribute("data-sym"),b.getAttribute("data-vote"));return;
+var sym=b.getAttribute("data-sym"),vote=b.getAttribute("data-vote");
+var upd={};upd["votes."+sym]={vote:vote,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).catch(function(err){$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})});
+var votesUnsub=null;
+function watchVotes(seq){if(votesUnsub)votesUnsub();votesUnsub=db.collection("jj_votes").onSnapshot(function(snap){if(seq!==authSeq)return;votesByEmail={};snap.forEach(function(doc){votesByEmail[doc.id.toLowerCase()]=doc.data()});
+var other=PEOPLE.filter(function(pe){return pe[0]!==myEmail})[0];var od=other?votesByEmail[other[0]]:null;
+if(od&&od.lastSym){var seen="";try{seen=localStorage.getItem("jjSeenVote:"+myEmail)||""}catch(e){}
+var stamp=od.updatedAt&&od.updatedAt.toMillis?String(od.updatedAt.toMillis()):(od.votes&&od.votes[od.lastSym]?od.votes[od.lastSym].at:"");
+var key=od.lastSym+":"+od.lastVote+":"+stamp;
+$("voteBanner").hidden=false;$("voteBanner").textContent=(seen===key?"🔔 ":"🔔 New vote · ")+other[1]+" feels "+voteIcon(od.lastVote)+" on "+od.lastSym+(od.lastComment?" \u201c"+od.lastComment+"\u201d":"");
+try{localStorage.setItem("jjSeenVote:"+myEmail,key)}catch(e){}}
+rerenderVotes()},function(err){$("dashMsg").textContent="Votes unavailable — publish updated Firestore rules (jj_votes). "+err.message})}
 function card(label,value,pl){return "<article class='card'><div class='label'>"+label+"</div><div class='big'>"+money(value)+"</div><div class='"+cls(pl)+"'>"+money(pl)+" profit</div></article>"}
-var authSeq=0;
-auth.onAuthStateChanged(function(user){var seq=++authSeq;
-  if(!user){$("userBox").hidden=true;show("loginView");return}
-  var email=(user.email||"").trim().toLowerCase();
-  var allowed=(window.JJ_ALLOWED_EMAILS||[]).map(function(e){return String(e).trim().toLowerCase()});
-  if(!user.emailVerified||allowed.indexOf(email)<0){$("userBox").hidden=true;$("deniedMsg").textContent=(email||"No email")+(user.emailVerified?"":" · email not verified");show("deniedView");return}
-  $("userEmail").textContent=email;$("userBox").hidden=false;show("loading");
-  db.collection("jj_dashboard").doc("current").get().then(function(doc){if(seq!==authSeq)return;
+
+function renderDashboard(rows,label){
+    var j=rows.filter(function(r){return r.own==="J"}),jj=rows.filter(function(r){return r.own==="JJ"});
+    var sum=function(a,k){return a.reduce(function(s,r){return s+Number(r[k]||0)},0)};
+    var jv=sum(j,"val"),jp=sum(j,"pl"),mv=sum(jj,"val"),mp=sum(jj,"pl");
+    $("cards").innerHTML=card("Jerrin total",mv/2,mp/2)+card("Jobin total",jv+mv/2,jp+mp/2)+card("Jobin only",jv,jp)+card("Mutual · 50/50",mv,mp);
+    $("jTotal").innerHTML=money(jv)+" · <span class='"+cls(jp)+"'>"+money(jp)+"</span>";
+    $("jjTotal").innerHTML=money(mv)+" · <span class='"+cls(mp)+"'>"+money(mp)+"</span>";
+    allRows=rows;renderRows($("jRows"),j);renderRows($("jjRows"),jj);
+    $("updated").textContent=label||"";show("dashView");
+}
+function fetchTimeout(url,ms){var c=("AbortController" in window)?new AbortController():null;var t=c?setTimeout(function(){c.abort()},ms):null;
+  return fetch(url,c?{signal:c.signal}:{}).then(function(r){if(t)clearTimeout(t);if(!r.ok)throw new Error("HTTP "+r.status);return r}).catch(function(e){if(t)clearTimeout(t);throw e})}
+function applyPrice(r,price){price=Number(price);if(!isFinite(price)||price<=0)return false;
+  r.price=price;r.val=Number(r.qty)*price;var cost=(r.cost!=null?Number(r.cost):Number(r.qty)*Number(r.avg));r.cost=cost;r.pl=r.val-cost;
+  if(r.prev!=null&&isFinite(Number(r.prev)))r.day=Number(r.qty)*(price-Number(r.prev));return true}
+function updateLivePrices(rows){
+  var crypto={BTC:"bitcoin",DOGE:"dogecoin",SHIB:"shiba-inu"};
+  var eq=rows.filter(function(r){return !crypto[r.sym]&&/^[A-Z.]{1,6}$/.test(r.sym)});
+  var jobs=[],updated=0;
+  if(eq.length){
+    var syms=eq.map(function(r){return r.sym.toLowerCase().replace(".","-")+".us"}).join(",");
+    var stooq="https://stooq.com/q/l/?s="+encodeURIComponent(syms)+"&f=sd2t2ohlcv&h&e=csv";
+    // Stooq sends no CORS header; allorigins proxy adds it. Only tickers are sent, no amounts.
+    jobs.push(fetchTimeout("https://api.allorigins.win/raw?url="+encodeURIComponent(stooq),12000)
+      .then(function(r){return r.text()}).then(function(csv){
+        var bySym={};eq.forEach(function(r){bySym[r.sym]=r});
+        csv.trim().split(/\r?\n/).slice(1).forEach(function(line){var f=line.split(",");
+          var sym=(f[0]||"").replace(/\.US$/i,"").replace("-",".").toUpperCase();
+          if(bySym[sym]&&applyPrice(bySym[sym],f[6]))updated++});
+      }).catch(function(){}));
+  }
+  var held=rows.filter(function(r){return crypto[r.sym]});
+  if(held.length){
+    var ids=held.map(function(r){return crypto[r.sym]}).join(",");
+    jobs.push(fetchTimeout("https://api.coingecko.com/api/v3/simple/price?ids="+ids+"&vs_currencies=usd",12000)
+      .then(function(r){return r.json()}).then(function(j){
+        held.forEach(function(r){var q=j[crypto[r.sym]];if(q&&applyPrice(r,q.usd))updated++});
+      }).catch(function(){}));
+  }
+  return Promise.all(jobs).then(function(){return updated});
+}
+function loadData(seq,live){
+  var btn=$("refreshBtn");if(btn){btn.disabled=true;btn.textContent="↻ Refreshing…"}
+  if(live)$("refreshMsg").textContent="Reloading saved data, then live prices…";
+  return db.collection("jj_dashboard").doc("current").get().then(function(doc){if(seq!==authSeq)return;
     if(!doc.exists){show("dashView");$("dashMsg").textContent="No data seeded yet. See SETUP.md.";return}
     var d=doc.data(),rows=d.rows||[];
     if((!rows||!rows.length)&&d.rowsJson){
       try{var parsed=JSON.parse(d.rowsJson);rows=Array.isArray(parsed)?parsed:(parsed.rows||[]);if(!d.updatedAt&&parsed.updatedAt)d.updatedAt=parsed.updatedAt;}
       catch(e){show("dashView");$("dashMsg").textContent="Seed data rowsJson is not valid JSON.";return}
     }
-    var j=rows.filter(function(r){return r.own==="J"}),jj=rows.filter(function(r){return r.own==="JJ"});
-    var sum=function(a,k){return a.reduce(function(s,r){return s+Number(r[k]||0)},0)};
-    var jv=sum(j,"val"),jp=sum(j,"pl"),mv=sum(jj,"val"),mp=sum(jj,"pl");
-    $("cards").innerHTML=card("Jobin total",jv+mv/2,jp+mp/2)+card("Jerrin · half mutual",mv/2,mp/2)+card("Jobin only",jv,jp)+card("Mutual · 50/50",mv,mp);
-    $("jTotal").innerHTML=money(jv)+" · <span class='"+cls(jp)+"'>"+money(jp)+"</span>";
-    $("jjTotal").innerHTML=money(mv)+" · <span class='"+cls(mp)+"'>"+money(mp)+"</span>";
-    renderRows($("jRows"),j);renderRows($("jjRows"),jj);
-    $("updated").textContent=d.updatedAt?("Updated "+d.updatedAt):"";
-    show("dashView");
-  }).catch(function(e){if(seq!==authSeq)return;show("dashView");$("dashMsg").textContent="Could not load data: "+e.message});
+    rows=rows.map(function(r){return Object.assign({},r)});
+    var baseLabel=d.updatedAt?("Saved data updated "+d.updatedAt):"Saved data";
+    if(!live){renderDashboard(rows,baseLabel);return}
+    return updateLivePrices(rows).then(function(n){if(seq!==authSeq)return;
+      var now=new Date().toLocaleString();
+      if(n>0){renderDashboard(rows,"Live prices refreshed "+now+" · "+n+"/"+rows.length+" updated · "+baseLabel);
+        $("refreshMsg").textContent="✓ Values updated just now."}
+      else{renderDashboard(rows,baseLabel);
+        $("refreshMsg").textContent="Live prices unavailable right now — showing saved Firestore values."}
+    });
+  }).catch(function(e){if(seq!==authSeq)return;show("dashView");$("dashMsg").textContent="Could not load data: "+e.message;
+    if(live)$("refreshMsg").textContent="Refresh failed — values unchanged."})
+  .then(function(){if(btn){btn.disabled=false;btn.textContent="↻ Refresh values"}});
+}
+$("refreshBtn").onclick=function(){if(myEmail)loadData(authSeq,true)};
+var authSeq=0;
+auth.onAuthStateChanged(function(user){var seq=++authSeq;
+  if(!user){$("userBox").hidden=true;show("loginView");return}
+  var email=(user.email||"").trim().toLowerCase();
+  var allowed=(window.JJ_ALLOWED_EMAILS||[]).map(function(e){return String(e).trim().toLowerCase()});
+  if(!user.emailVerified||allowed.indexOf(email)<0){$("userBox").hidden=true;$("deniedMsg").textContent=(email||"No email")+(user.emailVerified?"":" · email not verified");show("deniedView");return}
+  $("userEmail").textContent=email;myEmail=email;watchVotes(seq);$("userBox").hidden=false;show("loading");loadData(seq,false);
 });
 })();
