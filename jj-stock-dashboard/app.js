@@ -10,26 +10,20 @@ firebase.initializeApp(window.JJ_FIREBASE_CONFIG);
 var auth=firebase.auth(), db=firebase.firestore();
 function friendly(e){
   var c=(e&&e.code)||"";
-  if(c==="auth/internal-error")return "Sign-in was blocked by this browser. Try Google again (redirect), or open this page in Chrome/Safari directly.";
-  if(c==="auth/popup-blocked"||c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Popup blocked/closed — retrying with redirect…";
+  if(c==="auth/internal-error"||c==="auth/missing-initial-state")return "Sign-in was blocked by this browser. Open this page directly in Safari or Chrome (not inside another app), then tap Continue with Google.";
+  if(c==="auth/popup-blocked")return "Google popup was blocked. Allow popups for this site, or open this page directly in Safari or Chrome and try again.";
+  if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Google sign-in was closed before finishing. Tap Continue with Google to try again.";
   if(c==="auth/unauthorized-domain")return "This domain is not authorized in Firebase Authentication settings.";
   if(c==="auth/operation-not-allowed")return "This sign-in method is not enabled in Firebase yet.";
   if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found")return "Email or password is incorrect, or this email account was not created in Firebase.";
   return (e&&e.message)||"Sign-in failed.";
 }
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){});
-auth.getRedirectResult().catch(function(e){$("loginMsg").textContent=friendly(e)});
+try{Object.keys(sessionStorage).forEach(function(k){if(k.indexOf("firebase:redirect")===0||k.indexOf("firebase:pendingRedirect")===0)sessionStorage.removeItem(k)})}catch(e){}
 $("googleBtn").onclick=function(){
   var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
   $("loginMsg").textContent="Opening Google…";
-  auth.signInWithPopup(p).catch(function(e){
-    var c=e&&e.code;
-    if(c==="auth/popup-blocked"||c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request"||c==="auth/internal-error"){
-      $("loginMsg").textContent=friendly(e);
-      return auth.signInWithRedirect(p);
-    }
-    $("loginMsg").textContent=friendly(e);
-  }).catch(function(e){$("loginMsg").textContent=friendly(e)});
+  auth.signInWithPopup(p).catch(function(e){$("loginMsg").textContent=friendly(e)});
 };
 $("emailBtn").onclick=function(){
   var em=$("email").value.trim();
