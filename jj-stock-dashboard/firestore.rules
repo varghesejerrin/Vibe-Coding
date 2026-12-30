@@ -18,6 +18,11 @@ service cloud.firestore {
       allow read: if jjAllowed();
       allow write: if false;
     }
+    // PR38 Buy/Sell votes: both can read, each writes only own doc.
+    match /jj_votes/{email} {
+      allow read: if jjAllowed();
+      allow write: if jjAllowed() && request.auth.token.email == email;
+    }
     // Keep existing Tessavue matches here. Everything else denied:
     match /{document=**} {
       allow read, write: if false;

@@ -33,7 +33,25 @@ $("emailBtn").onclick=function(){
 };
 $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("emailBtn").click()});
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
-function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td></tr>"}).join("")}
+var PEOPLE=[["varghesejerrinjoe@gmail.com","Jerrin"],["jobintv@gmail.com","Jobin"]],votesByEmail={},myEmail="",allRows=[];
+function voteIcon(v){return v==="buy"?"🟢 Buy":v==="sell"?"🔴 Sell":"—"}
+function myVote(sym){var d=votesByEmail[myEmail];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}
+function voteCell(sym){var mine=myVote(sym);var who=PEOPLE.map(function(pe){var d=votesByEmail[pe[0]];var v=d&&d.votes&&d.votes[sym]?d.votes[sym].vote:"";return pe[1]+": "+voteIcon(v)}).join(" · ");
+return "<td class='vote-cell'><button class='vote-btn buy"+(mine==="buy"?" on":"")+"' data-vote='buy' data-sym='"+esc(sym)+"'>🟢 Buy</button><button class='vote-btn sell"+(mine==="sell"?" on":"")+"' data-vote='sell' data-sym='"+esc(sym)+"'>🔴 Sell</button><span class='vote-who'>"+esc(who)+"</span></td>"}
+function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
+function rerenderVotes(){if(!allRows.length)return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
+document.addEventListener("click",function(e){var b=e.target.closest?e.target.closest(".vote-btn"):null;if(!b||!myEmail)return;var sym=b.getAttribute("data-sym"),vote=b.getAttribute("data-vote");
+var upd={};upd["votes."+sym]={vote:vote,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).catch(function(err){$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})});
+var votesUnsub=null;
+function watchVotes(seq){if(votesUnsub)votesUnsub();votesUnsub=db.collection("jj_votes").onSnapshot(function(snap){if(seq!==authSeq)return;votesByEmail={};snap.forEach(function(doc){votesByEmail[doc.id.toLowerCase()]=doc.data()});
+var other=PEOPLE.filter(function(pe){return pe[0]!==myEmail})[0];var od=other?votesByEmail[other[0]]:null;
+if(od&&od.lastSym){var seen="";try{seen=localStorage.getItem("jjSeenVote:"+myEmail)||""}catch(e){}
+var stamp=od.updatedAt&&od.updatedAt.toMillis?String(od.updatedAt.toMillis()):(od.votes&&od.votes[od.lastSym]?od.votes[od.lastSym].at:"");
+var key=od.lastSym+":"+od.lastVote+":"+stamp;
+$("voteBanner").hidden=false;$("voteBanner").textContent=(seen===key?"🔔 ":"🔔 New vote · ")+other[1]+" feels "+voteIcon(od.lastVote)+" on "+od.lastSym;
+try{localStorage.setItem("jjSeenVote:"+myEmail,key)}catch(e){}}
+rerenderVotes()},function(err){$("dashMsg").textContent="Votes unavailable — publish updated Firestore rules (jj_votes). "+err.message})}
 function card(label,value,pl){return "<article class='card'><div class='label'>"+label+"</div><div class='big'>"+money(value)+"</div><div class='"+cls(pl)+"'>"+money(pl)+" profit</div></article>"}
 var authSeq=0;
 auth.onAuthStateChanged(function(user){var seq=++authSeq;
@@ -41,7 +59,7 @@ auth.onAuthStateChanged(function(user){var seq=++authSeq;
   var email=(user.email||"").trim().toLowerCase();
   var allowed=(window.JJ_ALLOWED_EMAILS||[]).map(function(e){return String(e).trim().toLowerCase()});
   if(!user.emailVerified||allowed.indexOf(email)<0){$("userBox").hidden=true;$("deniedMsg").textContent=(email||"No email")+(user.emailVerified?"":" · email not verified");show("deniedView");return}
-  $("userEmail").textContent=email;$("userBox").hidden=false;show("loading");
+  $("userEmail").textContent=email;myEmail=email;watchVotes(seq);$("userBox").hidden=false;show("loading");
   db.collection("jj_dashboard").doc("current").get().then(function(doc){if(seq!==authSeq)return;
     if(!doc.exists){show("dashView");$("dashMsg").textContent="No data seeded yet. See SETUP.md.";return}
     var d=doc.data(),rows=d.rows||[];
@@ -52,10 +70,10 @@ auth.onAuthStateChanged(function(user){var seq=++authSeq;
     var j=rows.filter(function(r){return r.own==="J"}),jj=rows.filter(function(r){return r.own==="JJ"});
     var sum=function(a,k){return a.reduce(function(s,r){return s+Number(r[k]||0)},0)};
     var jv=sum(j,"val"),jp=sum(j,"pl"),mv=sum(jj,"val"),mp=sum(jj,"pl");
-    $("cards").innerHTML=card("Jobin total",jv+mv/2,jp+mp/2)+card("Jerrin · half mutual",mv/2,mp/2)+card("Jobin only",jv,jp)+card("Mutual · 50/50",mv,mp);
+    $("cards").innerHTML=card("Jerrin total",mv/2,mp/2)+card("Jobin total",jv+mv/2,jp+mp/2)+card("Jobin only",jv,jp)+card("Mutual · 50/50",mv,mp);
     $("jTotal").innerHTML=money(jv)+" · <span class='"+cls(jp)+"'>"+money(jp)+"</span>";
     $("jjTotal").innerHTML=money(mv)+" · <span class='"+cls(mp)+"'>"+money(mp)+"</span>";
-    renderRows($("jRows"),j);renderRows($("jjRows"),jj);
+    allRows=rows;renderRows($("jRows"),j);renderRows($("jjRows"),jj);
     $("updated").textContent=d.updatedAt?("Updated "+d.updatedAt):"";
     show("dashView");
   }).catch(function(e){if(seq!==authSeq)return;show("dashView");$("dashMsg").textContent="Could not load data: "+e.message});
