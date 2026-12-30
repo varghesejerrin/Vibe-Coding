@@ -68,7 +68,8 @@ if(vs.length===2&&vs[0]==="buy"&&vs[1]==="buy")return "vote-both-buy";
 if(vs.length===2&&vs[0]==="sell"&&vs[1]==="sell")return "vote-both-sell";
 if(vs.length===1&&vs[0]==="buy")return "vote-one-buy";
 if(vs.length===1&&vs[0]==="sell")return "vote-one-sell";
-return "vote-split"}
+if(vs.length===2)return "vote-split";
+return "vote-none"}
 function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr class='"+rowVoteClass(r.sym)+"'><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
 function rerenderVotes(){if(!allRows.length)return;var ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("comment-input"))return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
 function clearVote(sym){

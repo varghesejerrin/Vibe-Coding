@@ -49,12 +49,16 @@ tbody tr.vote-one-sell, tbody tr.vote-one-sell > td{background-color:#ffb3ab !im
 tbody tr.vote-both-sell, tbody tr.vote-both-sell > td{background:#ff3b00 !important;background-image:linear-gradient(90deg,#ff2d00,#ff6a00) !important;color:#fff}
 tbody tr.vote-both-sell > td:first-child{box-shadow:inset 6px 0 0 #8f1400}
 tbody tr.vote-both-buy .vote-who,tbody tr.vote-both-sell .vote-who{color:#fff}
-tbody tr.vote-split > td{background-color:transparent}
+tbody tr.vote-split, tbody tr.vote-split > td{background-color:#ffd60a !important}
+tbody tr.vote-split > td:first-child{box-shadow:inset 6px 0 0 #b58900}
+tbody tr.vote-split .vote-who{color:#3a2f00}
 @media(prefers-color-scheme:dark){
 tbody tr.vote-one-buy, tbody tr.vote-one-buy > td{background-color:#1d6b38 !important}
 tbody tr.vote-both-buy, tbody tr.vote-both-buy > td{background-color:#00a651 !important}
 tbody tr.vote-one-sell, tbody tr.vote-one-sell > td{background-color:#8f1d1d !important}
 tbody tr.vote-both-sell, tbody tr.vote-both-sell > td{background:#d92b00 !important;background-image:linear-gradient(90deg,#d92b00,#ff5a00) !important}
+tbody tr.vote-split, tbody tr.vote-split > td{background-color:#8a6d00 !important;color:#fff}
+tbody tr.vote-split .vote-who{color:#fff}
 }
 
 /* PR41 click feedback */
