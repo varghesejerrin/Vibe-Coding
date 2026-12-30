@@ -39,7 +39,13 @@ function myVote(sym){var d=votesByEmail[myEmail];return d&&d.votes&&d.votes[sym]
 function voteCell(sym){var mine=myVote(sym);var md=votesByEmail[myEmail];var myComment=md&&md.votes&&md.votes[sym]?(md.votes[sym].comment||""):"";
 var who=PEOPLE.map(function(pe){var d=votesByEmail[pe[0]];var v=d&&d.votes&&d.votes[sym]?d.votes[sym]:null;return esc(pe[1]+": "+voteIcon(v?v.vote:"")+(v&&v.comment?" \u201c"+v.comment+"\u201d":""))}).join("<br>");
 return "<td class='vote-cell'><div class='vote-actions'><button class='vote-btn buy"+(mine==="buy"?" on":"")+"' data-vote='buy' data-sym='"+esc(sym)+"'>🟢 Buy</button><button class='vote-btn sell"+(mine==="sell"?" on":"")+"' data-vote='sell' data-sym='"+esc(sym)+"'>🔴 Sell</button></div><div class='vote-comment'><input class='comment-input' data-sym='"+esc(sym)+"' maxlength='140' placeholder='Why? comment…' value='"+esc(myComment)+"'><button class='comment-save' data-sym='"+esc(sym)+"'>Save</button></div><span class='vote-who'>"+who+"</span></td>"}
-function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
+function rowVoteClass(sym){var vs=PEOPLE.map(function(pe){var d=votesByEmail[pe[0]];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}).filter(Boolean);
+if(vs.length===2&&vs[0]==="buy"&&vs[1]==="buy")return "vote-both-buy";
+if(vs.length===2&&vs[0]==="sell"&&vs[1]==="sell")return "vote-both-sell";
+if(vs.length===1&&vs[0]==="buy")return "vote-one-buy";
+if(vs.length===1&&vs[0]==="sell")return "vote-one-sell";
+return "vote-split"}
+function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr class='"+rowVoteClass(r.sym)+"'><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
 function rerenderVotes(){if(!allRows.length)return;var ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("comment-input"))return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
 function saveVote(sym,vote){var inp=document.querySelector(".comment-input[data-sym='"+sym+"']");var comment=inp?inp.value.trim().slice(0,140):"";
 var upd={};upd["votes."+sym]={vote:vote,comment:comment,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.lastComment=comment;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
