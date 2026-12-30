@@ -12,6 +12,12 @@ Project reuses Tessavue Firebase project `photo-sorter-kjv` (free Spark).
    `jj_dashboard`, document ID `current`, fields:
    - `updatedAt` (string, e.g. date/time of snapshot)
    - `rows` (array of maps: sym, own `J`|`JJ`, qty, avg, price, val, cost, pl)
+     OR easier manual seed: `rowsJson` (string) containing compact JSON
+     array of those row maps (or `{"updatedAt":"...","rows":[...]}`).
+     In Firestore console: Start collection `jj_dashboard` → document
+     `current` → Add field `updatedAt` type string → Add field
+     `rowsJson` type string → paste compact JSON → Save. App parses
+     `rowsJson` when `rows` is missing/empty. Never commit that JSON.
    Easiest: run the local seed helper (not committed with data):
    `python3 tools/seed.py ~/workspace/stock-dashboard/rows.json`
    It prints JSON to paste/import, or writes via Firestore REST if you
