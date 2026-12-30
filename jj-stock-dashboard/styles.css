@@ -40,3 +40,18 @@ th.vote-head,td.vote-cell{text-align:left;min-width:168px;max-width:210px}
 .comment-save{padding:6px 10px;font-size:13px}
 .vote-who{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:640px){.panel{padding:8px 12px 14px}table{min-width:560px}th,td{padding:9px 5px;font-size:14px}th.vote-head,td.vote-cell{min-width:150px;max-width:170px}.vote-btn{font-size:12px;padding:5px 4px}}
+
+/* PR40: vote consensus row colors — one vote light, both agree dark/lava, split neutral */
+tr.vote-one-buy td{background:#e6f7ec}
+tr.vote-both-buy td{background:#b9e8c6}
+tr.vote-both-buy td:first-child{box-shadow:inset 4px 0 0 #007a33}
+tr.vote-one-sell td{background:#ffecec}
+tr.vote-both-sell td{background:linear-gradient(90deg,#ffd2c2,#ffb59d)}
+tr.vote-both-sell td:first-child{box-shadow:inset 4px 0 0 #d63a00}
+tr.vote-split td{background:transparent}
+@media(prefers-color-scheme:dark){
+tr.vote-one-buy td{background:#12351f}
+tr.vote-both-buy td{background:#14532d}
+tr.vote-one-sell td{background:#3d1717}
+tr.vote-both-sell td{background:linear-gradient(90deg,#5c1a00,#7a2400)}
+}
