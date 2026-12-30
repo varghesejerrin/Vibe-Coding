@@ -34,16 +34,29 @@ $("emailBtn").onclick=function(){
 $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("emailBtn").click()});
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
 var PEOPLE=[["varghesejerrinjoe@gmail.com","Jerrin"],["jobintv@gmail.com","Jobin"]],votesByEmail={},myEmail="",allRows=[],pendingVotes={};
-/* PR42: set(merge) with dotted keys ("votes.SYM") writes a LITERAL field, not nested votes map,
-   so snapshot had no votes and row color vanished after save/reload. Normalize legacy literal
-   keys back into votes{}, and write via update() (dot = field path) with nested-set fallback. */
-function normalizeVotes(d){var out={votes:{}};if(!d)return out;
-Object.keys(d).forEach(function(k){if(k==="votes"&&d.votes&&typeof d.votes==="object"){Object.keys(d.votes).forEach(function(sym){out.votes[sym]=d.votes[sym]})}
-else if(k.indexOf("votes.")===0){out.votes[k.slice(6)]=d[k]}else out[k]=d[k]});
+/* PR42: set(merge) with dotted keys ("votes.SYM") writes a LITERAL field, not nested votes map.
+   PR43: that legacy literal field also RESURRECTED cleared/changed votes — clear deleted only
+   nested votes.SYM, and normalize let the stale literal overwrite the newer nested vote
+   (sell -> clear -> buy showed sell again). Fixes: nested always wins over legacy, a legacy-only
+   vote for the last cleared symbol is suppressed, and every write deletes BOTH the nested
+   votes.SYM and the literal "votes.SYM" field (FieldPath with one segment = literal name). */
+function normalizeVotes(d){var out={votes:{}},nested={},legacy={};if(!d)return out;
+Object.keys(d).forEach(function(k){if(k==="votes"&&d.votes&&typeof d.votes==="object"){Object.keys(d.votes).forEach(function(sym){nested[sym]=d.votes[sym]})}
+else if(k.indexOf("votes.")===0){legacy[k.slice(6)]=d[k]}else out[k]=d[k]});
+Object.keys(legacy).forEach(function(sym){out.votes[sym]=legacy[sym]});
+Object.keys(nested).forEach(function(sym){out.votes[sym]=nested[sym]});
+/* legacy predates any nested write; if last action cleared this symbol and no nested vote
+   exists, the legacy copy is the cleared vote — do not resurrect it */
+if(out.lastVote==="clear"&&out.lastSym&&!nested[out.lastSym])delete out.votes[out.lastSym];
 Object.keys(out.votes).forEach(function(sym){var v=out.votes[sym];if(!v||typeof v!=="object"||!v.vote)delete out.votes[sym];else v.vote=String(v.vote).toLowerCase()});
 return out}
-function writeVote(upd,fallback){var ref=db.collection("jj_votes").doc(myEmail);
-return ref.update(upd).catch(function(e){if(e&&(e.code==="not-found"||/no document/i.test(e.message||"")))return ref.set(fallback,{merge:true});throw e})}
+function writeVote(sym,value,lastVote,comment,fallback){var ref=db.collection("jj_votes").doc(myEmail);
+var FP=firebase.firestore.FieldPath,del=firebase.firestore.FieldValue.delete();
+return ref.update(new FP("votes",sym),value,new FP("votes."+sym),del,
+"lastSym",sym,"lastVote",lastVote,"lastComment",comment,
+"updatedAt",firebase.firestore.FieldValue.serverTimestamp())
+.catch(function(e){if(e&&(e.code==="not-found"||/no document/i.test(e.message||""))){
+fallback.updatedAt=firebase.firestore.FieldValue.serverTimestamp();return ref.set(fallback,{merge:true})}throw e})}
 function voteIcon(v){return v==="buy"?"🟢 Buy":v==="sell"?"🔴 Sell":"—"}
 var toastTimer=null;function toast(msg){var t=$("toast");if(!t)return;t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},2600)}
 function myVote(sym){var d=votesByEmail[myEmail];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}
@@ -58,13 +71,13 @@ if(vs.length===1&&vs[0]==="sell")return "vote-one-sell";
 return "vote-split"}
 function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr class='"+rowVoteClass(r.sym)+"'><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
 function rerenderVotes(){if(!allRows.length)return;var ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("comment-input"))return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
-function clearVote(sym){var upd={};upd["votes."+sym]=firebase.firestore.FieldValue.delete();upd.lastSym=sym;upd.lastVote="clear";upd.lastComment="";upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+function clearVote(sym){
 if(votesByEmail[myEmail]&&votesByEmail[myEmail].votes)delete votesByEmail[myEmail].votes[sym];if(votesByEmail[myEmail]){votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote="clear";votesByEmail[myEmail].lastComment=""}pendingVotes[sym]="clear";toast("Clearing "+sym+" vote…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
-writeVote(upd,{lastSym:sym,lastVote:"clear",lastComment:"",updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){delete pendingVotes[sym];toast("Cleared "+sym+" vote");rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not cleared");$("dashMsg").textContent="Vote not cleared — publish updated Firestore rules (jj_votes). "+err.message})}
+writeVote(sym,firebase.firestore.FieldValue.delete(),"clear","",{lastSym:sym,lastVote:"clear",lastComment:""}).then(function(){delete pendingVotes[sym];toast("Cleared "+sym+" vote");rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not cleared");$("dashMsg").textContent="Vote not cleared — publish updated Firestore rules (jj_votes). "+err.message})}
 function saveVote(sym,vote,keep){if(!keep&&myVote(sym)===vote){clearVote(sym);return}if(!keep&&myVote(sym)&&myVote(sym)!==vote)return;var inp=document.querySelector(".comment-input[data-sym='"+sym+"']");var comment=inp?inp.value.trim().slice(0,140):"";
-var upd={};upd["votes."+sym]={vote:vote,comment:comment,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.lastComment=comment;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
-if(!votesByEmail[myEmail])votesByEmail[myEmail]={votes:{}};if(!votesByEmail[myEmail].votes)votesByEmail[myEmail].votes={};votesByEmail[myEmail].votes[sym]={vote:vote,comment:comment,at:new Date().toISOString()};votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote=vote;votesByEmail[myEmail].lastComment=comment;pendingVotes[sym]=vote;toast("Saving "+sym+" "+voteIcon(vote)+"…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
-writeVote(upd,{votes:(function(){var v={};v[sym]={vote:vote,comment:comment,at:new Date().toISOString()};return v})(),lastSym:sym,lastVote:vote,lastComment:comment,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){delete pendingVotes[sym];toast("Saved "+sym+" "+voteIcon(vote));rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not saved");$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
+var voteObj={vote:vote,comment:comment,at:new Date().toISOString()};
+if(!votesByEmail[myEmail])votesByEmail[myEmail]={votes:{}};if(!votesByEmail[myEmail].votes)votesByEmail[myEmail].votes={};votesByEmail[myEmail].votes[sym]=voteObj;votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote=vote;votesByEmail[myEmail].lastComment=comment;pendingVotes[sym]=vote;toast("Saving "+sym+" "+voteIcon(vote)+"…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
+writeVote(sym,voteObj,vote,comment,{votes:(function(){var v={};v[sym]=voteObj;return v})(),lastSym:sym,lastVote:vote,lastComment:comment}).then(function(){delete pendingVotes[sym];toast("Saved "+sym+" "+voteIcon(vote));rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not saved");$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
 document.addEventListener("click",function(e){if(!myEmail)return;
 var cs=e.target.closest?e.target.closest(".comment-save"):null;
 if(cs){var s2=cs.getAttribute("data-sym");saveVote(s2,myVote(s2)||"buy",true);return}
