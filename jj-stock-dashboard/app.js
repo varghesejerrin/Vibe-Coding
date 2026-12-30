@@ -60,13 +60,15 @@ var key=od.lastSym+":"+od.lastVote+":"+stamp;
 $("voteBanner").hidden=false;$("voteBanner").textContent=(seen===key?"🔔 ":"🔔 New vote · ")+other[1]+" feels "+voteIcon(od.lastVote)+" on "+od.lastSym+(od.lastComment?" \u201c"+od.lastComment+"\u201d":"");
 try{localStorage.setItem("jjSeenVote:"+myEmail,key)}catch(e){}}
 rerenderVotes()},function(err){$("dashMsg").textContent="Votes unavailable — publish updated Firestore rules (jj_votes). "+err.message})}
-function card(label,value,pl){return "<article class='card'><div class='label'>"+label+"</div><div class='big'>"+money(value)+"</div><div class='"+cls(pl)+"'>"+money(pl)+" profit</div></article>"}
+function card(label,value,pl,sub){return "<article class='card'><div class='label'>"+label+"</div><div class='big'>"+money(value)+"</div><div class='"+cls(pl)+"'>"+money(pl)+" profit</div>"+(sub?"<div class='muted'>"+sub+"</div>":"")+"</article>"}
 
 function renderDashboard(rows,label){
     var j=rows.filter(function(r){return r.own==="J"}),jj=rows.filter(function(r){return r.own==="JJ"});
     var sum=function(a,k){return a.reduce(function(s,r){return s+Number(r[k]||0)},0)};
     var jv=sum(j,"val"),jp=sum(j,"pl"),mv=sum(jj,"val"),mp=sum(jj,"pl");
-    $("cards").innerHTML=card("Jerrin total",mv/2,mp/2)+card("Jobin total",jv+mv/2,jp+mp/2)+card("Jobin only",jv,jp)+card("Mutual · 50/50",mv,mp);
+    var costOf=function(a){return a.reduce(function(s,r){return s+(r.cost!=null?Number(r.cost):Number(r.qty||0)*Number(r.avg||0))},0)};
+    var jc=costOf(j),mc=costOf(jj);
+    $("cards").innerHTML=card("Total investment",jc+mc,jp+mp,"Current value "+money(jv+mv))+card("Jobin only",jv+mv/2,jp+mp/2,"Jobin stocks + half mutual · invested "+money(jc+mc/2))+card("Jerrin only",mv/2,mp/2,"Half mutual · invested "+money(mc/2));
     $("jTotal").innerHTML=money(jv)+" · <span class='"+cls(jp)+"'>"+money(jp)+"</span>";
     $("jjTotal").innerHTML=money(mv)+" · <span class='"+cls(mp)+"'>"+money(mp)+"</span>";
     allRows=rows;renderRows($("jRows"),j);renderRows($("jjRows"),jj);
