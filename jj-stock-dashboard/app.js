@@ -68,7 +68,11 @@ function renderDashboard(rows,label){
     var jv=sum(j,"val"),jp=sum(j,"pl"),mv=sum(jj,"val"),mp=sum(jj,"pl");
     var costOf=function(a){return a.reduce(function(s,r){return s+(r.cost!=null?Number(r.cost):Number(r.qty||0)*Number(r.avg||0))},0)};
     var jc=costOf(j),mc=costOf(jj);
-    $("cards").innerHTML=card("Total investment",jc+mc,jp+mp,"Current value "+money(jv+mv))+card("Jobin only",jv+mv/2,jp+mp/2,"Jobin stocks + half mutual · invested "+money(jc+mc/2))+card("Jerrin only",mv/2,mp/2,"Half mutual · invested "+money(mc/2));
+    var isJobin=myEmail===PEOPLE[1][0];
+    var shareCard=isJobin
+      ?card("Jobin share",jv+mv/2,jp+mp/2,"Jobin stocks + half mutual · invested "+money(jc+mc/2))
+      :card("Jerrin share",mv/2,mp/2,"Half mutual · invested "+money(mc/2));
+    $("cards").innerHTML=card("Total investment",jc+mc,jp+mp,"Current value "+money(jv+mv))+shareCard;
     $("jTotal").innerHTML=money(jv)+" · <span class='"+cls(jp)+"'>"+money(jp)+"</span>";
     $("jjTotal").innerHTML=money(mv)+" · <span class='"+cls(mp)+"'>"+money(mp)+"</span>";
     allRows=rows;renderRows($("jRows"),j);renderRows($("jjRows"),jj);
