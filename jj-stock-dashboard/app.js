@@ -8,8 +8,35 @@ function cls(n){return n>=0?"pos":"neg"}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 firebase.initializeApp(window.JJ_FIREBASE_CONFIG);
 var auth=firebase.auth(), db=firebase.firestore();
-$("googleBtn").onclick=function(){var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});auth.signInWithPopup(p).catch(function(e){$("loginMsg").textContent=e.message})};
-$("emailBtn").onclick=function(){auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value).catch(function(e){$("loginMsg").textContent=e.message})};
+function friendly(e){
+  var c=(e&&e.code)||"";
+  if(c==="auth/internal-error")return "Sign-in was blocked by this browser. Try Google again (redirect), or open this page in Chrome/Safari directly.";
+  if(c==="auth/popup-blocked"||c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Popup blocked/closed — retrying with redirect…";
+  if(c==="auth/unauthorized-domain")return "This domain is not authorized in Firebase Authentication settings.";
+  if(c==="auth/operation-not-allowed")return "This sign-in method is not enabled in Firebase yet.";
+  if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found")return "Email or password is incorrect, or this email account was not created in Firebase.";
+  return (e&&e.message)||"Sign-in failed.";
+}
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){});
+auth.getRedirectResult().catch(function(e){$("loginMsg").textContent=friendly(e)});
+$("googleBtn").onclick=function(){
+  var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+  $("loginMsg").textContent="Opening Google…";
+  auth.signInWithPopup(p).catch(function(e){
+    var c=e&&e.code;
+    if(c==="auth/popup-blocked"||c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request"||c==="auth/internal-error"){
+      $("loginMsg").textContent=friendly(e);
+      return auth.signInWithRedirect(p);
+    }
+    $("loginMsg").textContent=friendly(e);
+  }).catch(function(e){$("loginMsg").textContent=friendly(e)});
+};
+$("emailBtn").onclick=function(){
+  var em=$("email").value.trim();
+  if(!em||!$("password").value){$("loginMsg").textContent="Enter email and password.";return}
+  $("loginMsg").textContent="Signing in…";
+  auth.signInWithEmailAndPassword(em,$("password").value).catch(function(e){$("loginMsg").textContent=friendly(e)});
+};
 $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("emailBtn").click()});
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
 function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td></tr>"}).join("")}
@@ -22,6 +49,10 @@ auth.onAuthStateChanged(function(user){
   db.collection("jj_dashboard").doc("current").get().then(function(doc){
     if(!doc.exists){show("dashView");$("dashMsg").textContent="No data seeded yet. See SETUP.md.";return}
     var d=doc.data(),rows=d.rows||[];
+    if((!rows||!rows.length)&&d.rowsJson){
+      try{var parsed=JSON.parse(d.rowsJson);rows=Array.isArray(parsed)?parsed:(parsed.rows||[]);if(!d.updatedAt&&parsed.updatedAt)d.updatedAt=parsed.updatedAt;}
+      catch(e){show("dashView");$("dashMsg").textContent="Seed data rowsJson is not valid JSON.";return}
+    }
     var j=rows.filter(function(r){return r.own==="J"}),jj=rows.filter(function(r){return r.own==="JJ"});
     var sum=function(a,k){return a.reduce(function(s,r){return s+Number(r[k]||0)},0)};
     var jv=sum(j,"val"),jp=sum(j,"pl"),mv=sum(jj,"val"),mp=sum(jj,"pl");
