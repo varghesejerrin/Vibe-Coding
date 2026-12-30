@@ -29,3 +29,14 @@ th:first-child,td:first-child{text-align:left}td{text-align:right;padding:11px 8
 .vote-comment{display:flex;gap:6px;margin-top:6px}.comment-input{flex:1;min-width:140px;margin:0;padding:7px 10px;font-size:14px}.comment-save{border:0;border-radius:980px;background:#0071e3;color:#fff;padding:7px 14px;font-weight:600}
 
 .refresh-btn{border:0;border-radius:980px;background:#0071e3;color:#fff;padding:10px 18px;font-weight:600;margin:8px 0}.refresh-btn:disabled{opacity:.55;cursor:wait}
+
+/* PR39: Buy/Sell + comment as compact last column */
+th.vote-head,td.vote-cell{text-align:left;min-width:168px;max-width:210px}
+.vote-cell{white-space:normal;vertical-align:top}
+.vote-actions{display:flex;gap:4px;flex-wrap:nowrap}
+.vote-btn{flex:1;padding:5px 6px;font-size:13px;white-space:nowrap}
+.vote-comment{width:100%}
+.comment-input{min-width:0;font-size:13px;padding:6px 8px}
+.comment-save{padding:6px 10px;font-size:13px}
+.vote-who{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:640px){.panel{padding:8px 12px 14px}table{min-width:560px}th,td{padding:9px 5px;font-size:14px}th.vote-head,td.vote-cell{min-width:150px;max-width:170px}.vote-btn{font-size:12px;padding:5px 4px}}
