@@ -34,6 +34,16 @@ $("emailBtn").onclick=function(){
 $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("emailBtn").click()});
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
 var PEOPLE=[["varghesejerrinjoe@gmail.com","Jerrin"],["jobintv@gmail.com","Jobin"]],votesByEmail={},myEmail="",allRows=[],pendingVotes={};
+/* PR42: set(merge) with dotted keys ("votes.SYM") writes a LITERAL field, not nested votes map,
+   so snapshot had no votes and row color vanished after save/reload. Normalize legacy literal
+   keys back into votes{}, and write via update() (dot = field path) with nested-set fallback. */
+function normalizeVotes(d){var out={votes:{}};if(!d)return out;
+Object.keys(d).forEach(function(k){if(k==="votes"&&d.votes&&typeof d.votes==="object"){Object.keys(d.votes).forEach(function(sym){out.votes[sym]=d.votes[sym]})}
+else if(k.indexOf("votes.")===0){out.votes[k.slice(6)]=d[k]}else out[k]=d[k]});
+Object.keys(out.votes).forEach(function(sym){var v=out.votes[sym];if(!v||typeof v!=="object"||!v.vote)delete out.votes[sym];else v.vote=String(v.vote).toLowerCase()});
+return out}
+function writeVote(upd,fallback){var ref=db.collection("jj_votes").doc(myEmail);
+return ref.update(upd).catch(function(e){if(e&&(e.code==="not-found"||/no document/i.test(e.message||"")))return ref.set(fallback,{merge:true});throw e})}
 function voteIcon(v){return v==="buy"?"🟢 Buy":v==="sell"?"🔴 Sell":"—"}
 var toastTimer=null;function toast(msg){var t=$("toast");if(!t)return;t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},2600)}
 function myVote(sym){var d=votesByEmail[myEmail];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}
@@ -50,20 +60,21 @@ function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr class
 function rerenderVotes(){if(!allRows.length)return;var ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("comment-input"))return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
 function clearVote(sym){var upd={};upd["votes."+sym]=firebase.firestore.FieldValue.delete();upd.lastSym=sym;upd.lastVote="clear";upd.lastComment="";upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
 if(votesByEmail[myEmail]&&votesByEmail[myEmail].votes)delete votesByEmail[myEmail].votes[sym];if(votesByEmail[myEmail]){votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote="clear";votesByEmail[myEmail].lastComment=""}pendingVotes[sym]="clear";toast("Clearing "+sym+" vote…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
-db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).then(function(){delete pendingVotes[sym];toast("Cleared "+sym+" vote");rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not cleared");$("dashMsg").textContent="Vote not cleared — publish updated Firestore rules (jj_votes). "+err.message})}
+writeVote(upd,{lastSym:sym,lastVote:"clear",lastComment:"",updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){delete pendingVotes[sym];toast("Cleared "+sym+" vote");rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not cleared");$("dashMsg").textContent="Vote not cleared — publish updated Firestore rules (jj_votes). "+err.message})}
 function saveVote(sym,vote,keep){if(!keep&&myVote(sym)===vote){clearVote(sym);return}if(!keep&&myVote(sym)&&myVote(sym)!==vote)return;var inp=document.querySelector(".comment-input[data-sym='"+sym+"']");var comment=inp?inp.value.trim().slice(0,140):"";
 var upd={};upd["votes."+sym]={vote:vote,comment:comment,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.lastComment=comment;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
 if(!votesByEmail[myEmail])votesByEmail[myEmail]={votes:{}};if(!votesByEmail[myEmail].votes)votesByEmail[myEmail].votes={};votesByEmail[myEmail].votes[sym]={vote:vote,comment:comment,at:new Date().toISOString()};votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote=vote;votesByEmail[myEmail].lastComment=comment;pendingVotes[sym]=vote;toast("Saving "+sym+" "+voteIcon(vote)+"…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
-db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).then(function(){delete pendingVotes[sym];toast("Saved "+sym+" "+voteIcon(vote));rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not saved");$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
+writeVote(upd,{votes:(function(){var v={};v[sym]={vote:vote,comment:comment,at:new Date().toISOString()};return v})(),lastSym:sym,lastVote:vote,lastComment:comment,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){delete pendingVotes[sym];toast("Saved "+sym+" "+voteIcon(vote));rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not saved");$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
 document.addEventListener("click",function(e){if(!myEmail)return;
 var cs=e.target.closest?e.target.closest(".comment-save"):null;
 if(cs){var s2=cs.getAttribute("data-sym");saveVote(s2,myVote(s2)||"buy",true);return}
-var b=e.target.closest?e.target.closest(".vote-btn"):null;if(!b||b.disabled)return;saveVote(b.getAttribute("data-sym"),b.getAttribute("data-vote"));return;
-var sym=b.getAttribute("data-sym"),vote=b.getAttribute("data-vote");
-var upd={};upd["votes."+sym]={vote:vote,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
-db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).catch(function(err){$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})});
+var b=e.target.closest?e.target.closest(".vote-btn"):null;if(!b||b.disabled)return;saveVote(b.getAttribute("data-sym"),b.getAttribute("data-vote"))});
 var votesUnsub=null;
-function watchVotes(seq){if(votesUnsub)votesUnsub();votesUnsub=db.collection("jj_votes").onSnapshot(function(snap){if(seq!==authSeq)return;votesByEmail={};snap.forEach(function(doc){votesByEmail[doc.id.toLowerCase()]=doc.data()});
+function watchVotes(seq){if(votesUnsub)votesUnsub();votesUnsub=db.collection("jj_votes").onSnapshot(function(snap){if(seq!==authSeq)return;var localMine=votesByEmail[myEmail];votesByEmail={};snap.forEach(function(doc){votesByEmail[doc.id.toLowerCase()]=normalizeVotes(doc.data())});
+/* keep optimistic vote/color until server snapshot confirms it */
+Object.keys(pendingVotes).forEach(function(sym){if(!votesByEmail[myEmail])votesByEmail[myEmail]={votes:{}};if(!votesByEmail[myEmail].votes)votesByEmail[myEmail].votes={};
+if(pendingVotes[sym]==="clear")delete votesByEmail[myEmail].votes[sym];
+else if(localMine&&localMine.votes&&localMine.votes[sym])votesByEmail[myEmail].votes[sym]=localMine.votes[sym]});
 var other=PEOPLE.filter(function(pe){return pe[0]!==myEmail})[0];var od=other?votesByEmail[other[0]]:null;
 if(od&&od.lastSym){var seen="";try{seen=localStorage.getItem("jjSeenVote:"+myEmail)||""}catch(e){}
 var stamp=od.updatedAt&&od.updatedAt.toMillis?String(od.updatedAt.toMillis()):(od.votes&&od.votes[od.lastSym]?od.votes[od.lastSym].at:"");
