@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JJ Stocks</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://api.allorigins.win https://stooq.com https://api.coingecko.com; frame-src https://photo-sorter-kjv.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data:; object-src 'none'; base-uri 'self'">
-<link rel="stylesheet" href="styles.css?v=40"></head>
+<link rel="stylesheet" href="styles.css?v=41"></head>
 <body>
 <header class="nav"><div class="brand"><span class="mark">JJ</span> Stocks</div><div id="userBox" hidden><span id="userEmail"></span><button id="logoutBtn" class="ghost">Log out</button></div></header>
 
@@ -28,14 +28,14 @@
   <div id="voteBanner" class="vote-banner" hidden></div><section id="cards" class="cards"></section>
   <section class="panel"><div class="panel-head"><h2>Jobin only</h2><span id="jTotal"></span></div><div class="table-wrap"><table><thead><tr><th>Ticker</th><th>Qty</th><th>Avg</th><th>Price</th><th>Value</th><th>Profit</th><th class="vote-head">Buy / Sell</th></tr></thead><tbody id="jRows"></tbody></table></div></section>
   <section class="panel"><div class="panel-head"><h2>Mutual · 50/50</h2><span id="jjTotal"></span></div><div class="table-wrap"><table><thead><tr><th>Ticker</th><th>Qty</th><th>Avg</th><th>Price</th><th>Value</th><th>Profit</th><th class="vote-head">Buy / Sell</th></tr></thead><tbody id="jjRows"></tbody></table></div></section>
-  <p id="dashMsg" class="msg"></p>
+  <p id="dashMsg" class="msg"></p><div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </main>
 <p id="loading" class="loading" hidden>Loading…</p>
-<footer style="opacity:.6;font-size:12px;padding:12px">© KJV Holding Company · JJ Stocks v1.0.0-2026-12-29 · PR40</footer>
+<footer style="opacity:.6;font-size:12px;padding:12px">© KJV Holding Company · JJ Stocks v1.0.0-2026-12-29 · PR41</footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=40"></script>
-<script src="app.js?v=40"></script>
+<script src="firebase-config.js?v=41"></script>
+<script src="app.js?v=41"></script>
 </body></html>

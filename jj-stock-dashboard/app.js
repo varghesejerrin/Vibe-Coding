@@ -33,12 +33,13 @@ $("emailBtn").onclick=function(){
 };
 $("password").addEventListener("keydown",function(e){if(e.key==="Enter")$("emailBtn").click()});
 $("logoutBtn").onclick=$("deniedLogout").onclick=function(){auth.signOut()};
-var PEOPLE=[["varghesejerrinjoe@gmail.com","Jerrin"],["jobintv@gmail.com","Jobin"]],votesByEmail={},myEmail="",allRows=[];
+var PEOPLE=[["varghesejerrinjoe@gmail.com","Jerrin"],["jobintv@gmail.com","Jobin"]],votesByEmail={},myEmail="",allRows=[],pendingVotes={};
 function voteIcon(v){return v==="buy"?"🟢 Buy":v==="sell"?"🔴 Sell":"—"}
+var toastTimer=null;function toast(msg){var t=$("toast");if(!t)return;t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},2600)}
 function myVote(sym){var d=votesByEmail[myEmail];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}
 function voteCell(sym){var mine=myVote(sym);var md=votesByEmail[myEmail];var myComment=md&&md.votes&&md.votes[sym]?(md.votes[sym].comment||""):"";
 var who=PEOPLE.map(function(pe){var d=votesByEmail[pe[0]];var v=d&&d.votes&&d.votes[sym]?d.votes[sym]:null;return esc(pe[1]+": "+voteIcon(v?v.vote:"")+(v&&v.comment?" \u201c"+v.comment+"\u201d":""))}).join("<br>");
-return "<td class='vote-cell'><div class='vote-actions'><button class='vote-btn buy"+(mine==="buy"?" on":"")+"' data-vote='buy' data-sym='"+esc(sym)+"'>🟢 Buy</button><button class='vote-btn sell"+(mine==="sell"?" on":"")+"' data-vote='sell' data-sym='"+esc(sym)+"'>🔴 Sell</button></div><div class='vote-comment'><input class='comment-input' data-sym='"+esc(sym)+"' maxlength='140' placeholder='Why? comment…' value='"+esc(myComment)+"'><button class='comment-save' data-sym='"+esc(sym)+"'>Save</button></div><span class='vote-who'>"+who+"</span></td>"}
+var pend=pendingVotes[sym]||"";var buyDis=mine==="sell",sellDis=mine==="buy";return "<td class='vote-cell'><div class='vote-actions'><button "+(buyDis?"disabled title='Clear Sell first (tap Sell again)' ":"title='"+(mine==="buy"?"Tap again to clear":"")+"' ")+"aria-pressed='"+(mine==="buy")+"' class='vote-btn buy"+(mine==="buy"?" on pressed":"")+(pend==="buy"?" saving":"")+(buyDis?" disabled":"")+"' data-vote='buy' data-sym='"+esc(sym)+"'>🟢 Buy</button><button "+(sellDis?"disabled title='Clear Buy first (tap Buy again)' ":"title='"+(mine==="sell"?"Tap again to clear":"")+"' ")+"aria-pressed='"+(mine==="sell")+"' class='vote-btn sell"+(mine==="sell"?" on pressed":"")+(pend==="sell"?" saving":"")+(sellDis?" disabled":"")+"' data-vote='sell' data-sym='"+esc(sym)+"'>🔴 Sell</button></div><div class='vote-comment'><input class='comment-input' data-sym='"+esc(sym)+"' maxlength='140' placeholder='Why? comment…' value='"+esc(myComment)+"'><button class='comment-save' data-sym='"+esc(sym)+"'>Save</button></div><span class='vote-who'>"+who+"</span></td>"}
 function rowVoteClass(sym){var vs=PEOPLE.map(function(pe){var d=votesByEmail[pe[0]];return d&&d.votes&&d.votes[sym]?d.votes[sym].vote:""}).filter(Boolean);
 if(vs.length===2&&vs[0]==="buy"&&vs[1]==="buy")return "vote-both-buy";
 if(vs.length===2&&vs[0]==="sell"&&vs[1]==="sell")return "vote-both-sell";
@@ -47,13 +48,17 @@ if(vs.length===1&&vs[0]==="sell")return "vote-one-sell";
 return "vote-split"}
 function renderRows(el,rows){el.innerHTML=rows.map(function(r){return "<tr class='"+rowVoteClass(r.sym)+"'><td>"+esc(r.sym)+"</td><td>"+Number(r.qty).toFixed(3)+"</td><td>"+money(r.avg)+"</td><td>"+money(r.price)+"</td><td>"+money(r.val)+"</td><td class='"+cls(r.pl)+"'>"+money(r.pl)+"</td>"+voteCell(r.sym)+"</tr>"}).join("")}
 function rerenderVotes(){if(!allRows.length)return;var ae=document.activeElement;if(ae&&ae.classList&&ae.classList.contains("comment-input"))return;renderRows($("jRows"),allRows.filter(function(r){return r.own==="J"}));renderRows($("jjRows"),allRows.filter(function(r){return r.own==="JJ"}))}
-function saveVote(sym,vote){var inp=document.querySelector(".comment-input[data-sym='"+sym+"']");var comment=inp?inp.value.trim().slice(0,140):"";
+function clearVote(sym){var upd={};upd["votes."+sym]=firebase.firestore.FieldValue.delete();upd.lastSym=sym;upd.lastVote="clear";upd.lastComment="";upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+if(votesByEmail[myEmail]&&votesByEmail[myEmail].votes)delete votesByEmail[myEmail].votes[sym];if(votesByEmail[myEmail]){votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote="clear";votesByEmail[myEmail].lastComment=""}pendingVotes[sym]="clear";toast("Clearing "+sym+" vote…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
+db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).then(function(){delete pendingVotes[sym];toast("Cleared "+sym+" vote");rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not cleared");$("dashMsg").textContent="Vote not cleared — publish updated Firestore rules (jj_votes). "+err.message})}
+function saveVote(sym,vote,keep){if(!keep&&myVote(sym)===vote){clearVote(sym);return}if(!keep&&myVote(sym)&&myVote(sym)!==vote)return;var inp=document.querySelector(".comment-input[data-sym='"+sym+"']");var comment=inp?inp.value.trim().slice(0,140):"";
 var upd={};upd["votes."+sym]={vote:vote,comment:comment,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.lastComment=comment;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
-db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).catch(function(err){$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
+if(!votesByEmail[myEmail])votesByEmail[myEmail]={votes:{}};if(!votesByEmail[myEmail].votes)votesByEmail[myEmail].votes={};votesByEmail[myEmail].votes[sym]={vote:vote,comment:comment,at:new Date().toISOString()};votesByEmail[myEmail].lastSym=sym;votesByEmail[myEmail].lastVote=vote;votesByEmail[myEmail].lastComment=comment;pendingVotes[sym]=vote;toast("Saving "+sym+" "+voteIcon(vote)+"…");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();rerenderVotes();
+db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).then(function(){delete pendingVotes[sym];toast("Saved "+sym+" "+voteIcon(vote));rerenderVotes()}).catch(function(err){delete pendingVotes[sym];rerenderVotes();toast("Vote not saved");$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})}
 document.addEventListener("click",function(e){if(!myEmail)return;
 var cs=e.target.closest?e.target.closest(".comment-save"):null;
-if(cs){var s2=cs.getAttribute("data-sym");saveVote(s2,myVote(s2)||"buy");return}
-var b=e.target.closest?e.target.closest(".vote-btn"):null;if(!b)return;saveVote(b.getAttribute("data-sym"),b.getAttribute("data-vote"));return;
+if(cs){var s2=cs.getAttribute("data-sym");saveVote(s2,myVote(s2)||"buy",true);return}
+var b=e.target.closest?e.target.closest(".vote-btn"):null;if(!b||b.disabled)return;saveVote(b.getAttribute("data-sym"),b.getAttribute("data-vote"));return;
 var sym=b.getAttribute("data-sym"),vote=b.getAttribute("data-vote");
 var upd={};upd["votes."+sym]={vote:vote,at:new Date().toISOString()};upd.lastSym=sym;upd.lastVote=vote;upd.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
 db.collection("jj_votes").doc(myEmail).set(upd,{merge:true}).catch(function(err){$("dashMsg").textContent="Vote not saved — publish updated Firestore rules (jj_votes). "+err.message})});
@@ -63,7 +68,7 @@ var other=PEOPLE.filter(function(pe){return pe[0]!==myEmail})[0];var od=other?vo
 if(od&&od.lastSym){var seen="";try{seen=localStorage.getItem("jjSeenVote:"+myEmail)||""}catch(e){}
 var stamp=od.updatedAt&&od.updatedAt.toMillis?String(od.updatedAt.toMillis()):(od.votes&&od.votes[od.lastSym]?od.votes[od.lastSym].at:"");
 var key=od.lastSym+":"+od.lastVote+":"+stamp;
-$("voteBanner").hidden=false;$("voteBanner").textContent=(seen===key?"🔔 ":"🔔 New vote · ")+other[1]+" feels "+voteIcon(od.lastVote)+" on "+od.lastSym+(od.lastComment?" \u201c"+od.lastComment+"\u201d":"");
+$("voteBanner").hidden=false;$("voteBanner").textContent=(seen===key?"🔔 ":"🔔 New vote · ")+other[1]+(od.lastVote==="clear"?" cleared vote on ":" feels "+voteIcon(od.lastVote)+" on ")+od.lastSym+(od.lastComment?" \u201c"+od.lastComment+"\u201d":"");
 try{localStorage.setItem("jjSeenVote:"+myEmail,key)}catch(e){}}
 rerenderVotes()},function(err){$("dashMsg").textContent="Votes unavailable — publish updated Firestore rules (jj_votes). "+err.message})}
 function card(label,value,pl,sub){return "<article class='card'><div class='label'>"+label+"</div><div class='big'>"+money(value)+"</div><div class='"+cls(pl)+"'>"+money(pl)+" profit</div>"+(sub?"<div class='muted'>"+sub+"</div>":"")+"</article>"}
