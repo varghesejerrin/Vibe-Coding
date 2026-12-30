@@ -64,3 +64,6 @@ tbody tr.vote-both-sell, tbody tr.vote-both-sell > td{background:#d92b00 !import
 .vote-btn.sell.on{background:#ff3b30 !important;color:#fff;border-color:#8f1400}
 .vote-btn.saving{opacity:.65;outline:2px dashed currentColor;outline-offset:2px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;background:#1d1d1f;color:#fff;padding:12px 20px;border-radius:980px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+
+/* PR41 toggle: other vote locked until selected tapped again to clear */
+.vote-btn:disabled,.vote-btn.disabled{opacity:.35;cursor:not-allowed;filter:grayscale(.6)}
